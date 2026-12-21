@@ -8,23 +8,66 @@ happens only where text leaves the program:
 - ``spoken()``   spoken navigation, called from ``spoken_navigation``
 - ``html_page()`` / ``json_value()``  setup web page, called from ``setup_server``
 
-The language comes from the environment variable ``CHAPTER_LANGUAGE``
-(``de`` or ``en``). Without it the player stays English, so the upstream tests
-keep passing unchanged.
+The language is chosen on the web page (Settings, "Sprache · Language") and
+stored as ``language`` in config.json. Every service reads it from there, so a
+change reaches the display, the voice and the web page without a restart.
+Until somebody chooses, the environment variable ``CHAPTER_LANGUAGE`` decides
+(``de`` in the systemd units of the device). Without either the player stays
+English, so the upstream tests keep passing unchanged.
 """
 
 from __future__ import annotations
 
 import html
+import json
 import os
 import re
+import time
 from typing import Callable, Union
 
 Replacement = Union[str, Callable[[re.Match], str]]
 
 
-def language() -> str:
-    return os.environ.get("CHAPTER_LANGUAGE", "en").strip().lower()[:2] or "en"
+SUPPORTED = ("de", "en")
+CONFIG_CHECK_SECONDS = 1.0      # the display asks many times a frame; a stat once a second is plenty
+_chosen = {"path": None, "mtime": None, "checked": -1e9, "value": ""}
+
+
+def forget_language() -> None:
+    """Read config.json again on the next call (after this process saved it)."""
+    _chosen.update(path=None, mtime=None, checked=-1e9, value="")
+
+
+def chosen_language() -> str:
+    """The language chosen on the web page, or "" while nobody has chosen."""
+    from .config import config_path
+
+    path = config_path()
+    now = time.monotonic()
+    if _chosen["path"] == path and now - _chosen["checked"] < CONFIG_CHECK_SECONDS:
+        return _chosen["value"]
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        mtime = None
+    if _chosen["path"] != path or _chosen["mtime"] != mtime:
+        value = ""
+        if mtime is not None:
+            try:
+                value = str(json.loads(path.read_text(encoding="utf-8")).get("language", "")).strip().lower()[:2]
+            except (OSError, ValueError, AttributeError):
+                value = ""
+        _chosen.update(value=value if value in SUPPORTED else "", mtime=mtime)
+    _chosen.update(path=path, checked=now)
+    return _chosen["value"]
+
+
+def language(default: str = "en") -> str:
+    chosen = chosen_language()
+    if chosen:
+        return chosen
+    from_environment = os.environ.get("CHAPTER_LANGUAGE", default).strip().lower()[:2]
+    return from_environment if from_environment in SUPPORTED else default
 
 
 def active() -> bool:
@@ -232,7 +275,7 @@ WEB = {
     "Audiobookshelf server URL": "Adresse des Audiobookshelf-Servers",
     "Username": "Benutzername",
     "Password": "Passwort",
-    "Log In Player": "Player anmelden",
+    "Log in": "Player anmelden",
     # Settings
     "Library order": "Sortierung",
     "Title": "Titel",
@@ -274,6 +317,8 @@ WEB = {
     "Switch amplifier off when idle": "Verstärker im Leerlauf abschalten",
     "Display": "Display",
     "Display brightness": "Display-Helligkeit",
+    "Franz and Franz Pro": "Franz und Franz Pro",
+    "Player and web app": "Player und Web-App",
     "20% (night)": "20 % (Nacht)",
     "100% (brightest)": "100 % (am hellsten)",
     "2.08 inch": "2,08 Zoll",
@@ -324,7 +369,6 @@ WEB = {
     # Podcasts
     "Podcast URL": "Podcast-Adresse",
     "Add row": "Zeile hinzufügen",
-    "Remove": "Entfernen",
     "Save Podcasts": "Podcasts speichern",
     "Paste a show link from podcasts.apple.com": "Link zur Sendung von podcasts.apple.com einfügen",
     "Paste the show link from podcasts.apple.com. RSS feed URLs also work. The player will show each podcast as a title and play the latest episode.":
@@ -333,14 +377,14 @@ WEB = {
     "Connect to Wi-Fi": "Mit WLAN verbinden",
     "Wi-Fi network name": "WLAN-Name",
     "Wi-Fi password": "WLAN-Passwort",
-    "Forget this WiFi network": "Dieses WLAN vergessen",
+    "Forget this Wi-Fi network": "Dieses WLAN vergessen",
     "Forgetting this network will make the device form its own open Wi-Fi network. Connect to":
         "Wenn du dieses WLAN vergisst, öffnet der Player ein eigenes offenes WLAN. Verbinde dich mit",
     "Connect to the open Wi-Fi network": "Verbinde dich mit dem offenen WLAN",
     ", then browse to": " und öffne dann",
     "Connected to": "Verbunden mit",
     # System
-    "Software Version": "Softwareversion",
+    "Software version": "Softwareversion",
     "Checking for updates...": "Suche nach Updates ...",
     "Update": "Aktualisieren",
     "Install Update": "Update installieren",
@@ -349,7 +393,7 @@ WEB = {
     "Playback will pause and the player controls may be unavailable for a few minutes. Your Wi-Fi, Audiobookshelf login, podcasts, and settings will be kept.":
         "Die Wiedergabe pausiert, und die Bedienung reagiert einige Minuten lang eventuell nicht. WLAN, Audiobookshelf-Anmeldung, Podcasts und Einstellungen bleiben erhalten.",
     "Reboot": "Neu starten",
-    "Restart the Chapter player without changing its settings.": "Den Player neu starten, ohne Einstellungen zu ändern.",
+    "Restart the player without changing its settings.": "Den Player neu starten, ohne Einstellungen zu ändern.",
     "Are you sure you want to reboot?": "Wirklich neu starten?",
     "Playback will stop while the device restarts.": "Die Wiedergabe stoppt, während der Player neu startet.",
     "Restore Device to Default Settings": "Auf Werkseinstellungen zurücksetzen",
@@ -423,7 +467,7 @@ WEB = {
     "Books": "Bücher",
     "Clock": "Uhr",
     "1.5×": "1,5×",
-    "Still listening? check": "„Hörst du noch?“-Frage",
+    "“Still listening?” check": "„Hörst du noch?“-Frage",
     "Asks on the display whether anyone is still awake": "Fragt nach einer Weile auf dem Display, ob noch jemand zuhört",
     "min": "Min",
     "Name on the screen saver": "Name auf dem Bildschirmschoner",

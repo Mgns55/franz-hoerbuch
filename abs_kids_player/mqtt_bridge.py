@@ -10,6 +10,10 @@ Entities (all grouped under one device "Chapter Player <hostname>"):
   number         Lautstärke (settable)
   buttons        Abspielen, Pause
   select         Profil (only when profiles are configured)
+
+The names follow the language chosen on the web page (German until somebody
+chooses English); the unique ids never change, so Home Assistant keeps the
+entity ids and automations when the language changes.
 """
 from __future__ import annotations
 
@@ -19,7 +23,7 @@ import socket
 import time
 from typing import Any
 
-from . import __version__
+from . import __version__, i18n
 from .config import AppConfig, load_config
 from .listening_log import today_seconds
 from .player_control import WebPlayerStatus, load_web_player_status, queue_web_player_command
@@ -37,6 +41,27 @@ def device_id() -> str:
 
 def base_topic() -> str:
     return f"chapter/{device_id()}"
+
+
+NAMES = {
+    "de": {
+        "state": "Status", "title": "Titel", "author": "Autor", "chapter": "Kapitel", "progress": "Fortschritt",
+        "listened_today": "Hörzeit heute", "profile": "Profil", "volume": "Lautstärke", "play": "Abspielen",
+        "pause": "Pause", "battery": "Akku", "charging": "Lädt", "output": "Ausgabe",
+        "profile_select": "Profil wählen", "speaker": "Lautsprecher", "headphones": "Kopfhörer",
+    },
+    "en": {
+        "state": "Status", "title": "Title", "author": "Author", "chapter": "Chapter", "progress": "Progress",
+        "listened_today": "Listened today", "profile": "Profile", "volume": "Volume", "play": "Play",
+        "pause": "Pause", "battery": "Battery", "charging": "Charging", "output": "Output",
+        "profile_select": "Choose profile", "speaker": "Speaker", "headphones": "Headphones",
+    },
+}
+HEADPHONE_WORDS = {NAMES[language]["headphones"].casefold() for language in NAMES} | {"headphones"}
+
+
+def name(key: str) -> str:
+    return NAMES[i18n.language(default="de")][key]
 
 
 def playback_state(status: WebPlayerStatus) -> str:
@@ -58,7 +83,7 @@ def status_payload(status: WebPlayerStatus, profile_seconds_today: float) -> dic
         "charging": "ON" if status.charging else "OFF",
         "profile": status.profile,
         "listened_today": round(profile_seconds_today / 60),
-        "output": "Kopfhörer" if status.output == "headphones" else "Lautsprecher",
+        "output": name("headphones") if status.output == "headphones" else name("speaker"),
     }
 
 
@@ -88,18 +113,18 @@ def discovery_messages(status: WebPlayerStatus) -> list[tuple[str, dict[str, Any
         )
 
     messages = [
-        sensor("state", "Status", icon="mdi:book-music"),
-        sensor("title", "Titel", icon="mdi:book-open-variant"),
-        sensor("author", "Autor", icon="mdi:account"),
-        sensor("chapter", "Kapitel", icon="mdi:format-list-numbered"),
-        sensor("progress", "Fortschritt", unit_of_measurement="%", icon="mdi:progress-clock"),
-        sensor("listened_today", "Hörzeit heute", unit_of_measurement="min", icon="mdi:timer-outline"),
-        sensor("profile", "Profil", icon="mdi:account-child"),
+        sensor("state", name("state"), icon="mdi:book-music"),
+        sensor("title", name("title"), icon="mdi:book-open-variant"),
+        sensor("author", name("author"), icon="mdi:account"),
+        sensor("chapter", name("chapter"), icon="mdi:format-list-numbered"),
+        sensor("progress", name("progress"), unit_of_measurement="%", icon="mdi:progress-clock"),
+        sensor("listened_today", name("listened_today"), unit_of_measurement="min", icon="mdi:timer-outline"),
+        sensor("profile", name("profile"), icon="mdi:account-child"),
         (
             f"{DISCOVERY_PREFIX}/number/{node}/volume/config",
             {
                 **common,
-                "name": "Lautstärke",
+                "name": name("volume"),
                 "unique_id": f"{node}_volume",
                 "state_topic": f"{base}/state",
                 "value_template": "{{ value_json.volume }}",
@@ -113,22 +138,22 @@ def discovery_messages(status: WebPlayerStatus) -> list[tuple[str, dict[str, Any
         ),
         (
             f"{DISCOVERY_PREFIX}/button/{node}/play/config",
-            {**common, "name": "Abspielen", "unique_id": f"{node}_play",
+            {**common, "name": name("play"), "unique_id": f"{node}_play",
              "command_topic": f"{base}/command", "payload_press": "play", "icon": "mdi:play"},
         ),
         (
             f"{DISCOVERY_PREFIX}/button/{node}/pause/config",
-            {**common, "name": "Pause", "unique_id": f"{node}_pause",
+            {**common, "name": name("pause"), "unique_id": f"{node}_pause",
              "command_topic": f"{base}/command", "payload_press": "pause", "icon": "mdi:pause"},
         ),
     ]
     if status.battery_percent >= 0:
-        messages.append(sensor("battery", "Akku", unit_of_measurement="%", device_class="battery",
+        messages.append(sensor("battery", name("battery"), unit_of_measurement="%", device_class="battery",
                                state_class="measurement"))
         messages.append(
             (
                 f"{DISCOVERY_PREFIX}/binary_sensor/{node}/charging/config",
-                {**common, "name": "Lädt", "unique_id": f"{node}_charging",
+                {**common, "name": name("charging"), "unique_id": f"{node}_charging",
                  "state_topic": f"{base}/state", "value_template": "{{ value_json.charging }}",
                  "device_class": "battery_charging"},
             )
@@ -137,9 +162,9 @@ def discovery_messages(status: WebPlayerStatus) -> list[tuple[str, dict[str, Any
         messages.append(
             (
                 f"{DISCOVERY_PREFIX}/select/{node}/output/config",
-                {**common, "name": "Ausgabe", "unique_id": f"{node}_output",
+                {**common, "name": name("output"), "unique_id": f"{node}_output",
                  "state_topic": f"{base}/state", "value_template": "{{ value_json.output }}",
-                 "command_topic": f"{base}/output/set", "options": ["Lautsprecher", "Kopfhörer"],
+                 "command_topic": f"{base}/output/set", "options": [name("speaker"), name("headphones")],
                  "icon": "mdi:headphones"},
             )
         )
@@ -147,7 +172,7 @@ def discovery_messages(status: WebPlayerStatus) -> list[tuple[str, dict[str, Any
         messages.append(
             (
                 f"{DISCOVERY_PREFIX}/select/{node}/profile_select/config",
-                {**common, "name": "Profil wählen", "unique_id": f"{node}_profile_select",
+                {**common, "name": name("profile_select"), "unique_id": f"{node}_profile_select",
                  "state_topic": f"{base}/state", "value_template": "{{ value_json.profile }}",
                  "command_topic": f"{base}/profile/set", "options": list(status.profiles),
                  "icon": "mdi:account-switch"},
@@ -167,7 +192,7 @@ def handle_message(topic: str, payload: str) -> None:
         except ValueError:
             pass
     elif topic == f"{base}/output/set" and payload:
-        wanted = "headphones" if payload.casefold() in {"kopfhörer", "headphones"} else "speaker"
+        wanted = "headphones" if payload.casefold() in HEADPHONE_WORDS else "speaker"
         queue_web_player_command("set_output", text=wanted)
     elif topic == f"{base}/profile/set" and payload:
         queue_web_player_command("switch_profile", text=payload)
@@ -244,7 +269,8 @@ def run_bridge() -> None:
                 status = WebPlayerStatus(volume_percent=status.volume_percent, profile=status.profile,
                                          profiles=status.profiles, battery_percent=status.battery_percent,
                                          charging=status.charging)
-            discovery_key = (status.battery_percent >= 0, status.profiles, status.headphones_available)
+            discovery_key = (status.battery_percent >= 0, status.profiles, status.headphones_available,
+                             i18n.language(default="de"))
             if discovery_key != last_discovery_key:
                 for topic, payload in discovery_messages(status):
                     client.publish(topic, json.dumps(payload, ensure_ascii=False), retain=True)

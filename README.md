@@ -3,7 +3,7 @@
 > **Deutsche Fassung** von [chrismtopher/chapter](https://github.com/chrismtopher/chapter) mit deutscher Oberfläche, abschaltbarem Bluetooth und Leistungsverbesserungen für den Raspberry Pi Zero. Installation:
 >
 > ```bash
-> curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.5/scripts/install-raspberry-pi.sh | bash
+> curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.6/scripts/install-raspberry-pi.sh | bash
 > ```
 >
 > **Zusätzlich in dieser Fassung**
@@ -27,6 +27,7 @@
 > - **Neuer Franz** (v0.5.2): 12 Stimmungen, Logo und App-Icon aus `design/franz/` – auf dem Display (Startbild, Meldungen, Easter Eggs: „Was ist denn hier los?!“ ärgerlich, „Hoppla!“ überrascht), in der Web-App (Logo, Favicon, App-Icon, Leerzustände, Meldungen).
 > - **Franz-Feinschliff** (v0.5.4): überarbeitete Stimmungen, Logo und App-Icon; in der Web-App eine Standby-Animation, wenn nichts läuft, und der Franz-Startbildschirm beim Öffnen der installierten App auf dem iPhone.
 > - **Buchstaben-Leiste** (v0.5.5): Beim Drehen durch die Bibliothek erscheint statt der Autorenzeile eine #A–Z-Leiste; eine helle Pille gleitet zum Anfangsbuchstaben, danach kommt der Autor zurück. Cover und Titel bleiben immer frei. Während der Bewegung zeichnet das Display 30 Bilder pro Sekunde.
+> - **Deutsch oder Englisch** (v0.5.6): In den Einstellungen unter „Sprache · Language“ umschaltbar, Deutsch ist Standard. Die Wahl gilt sofort für Display, Sprachnavigation, Web-App, Offline-Seite und die Namen in Home Assistant (die Entitäts-IDs bleiben gleich).
 
 [![CI](https://github.com/chrismtopher/chapter/actions/workflows/ci.yml/badge.svg)](https://github.com/chrismtopher/chapter/actions/workflows/ci.yml)
 

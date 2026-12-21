@@ -108,7 +108,7 @@ class SetupServerTest(unittest.TestCase):
         self.assertIn(">Connected</div>", html)
         self.assertIn("Bluetooth", html)
         self.assertIn("Connected to <strong>Playroom Speaker</strong>", html)
-        self.assertNotIn("Software Version", html)
+        self.assertNotIn("Software version", html)
         self.assertIn('aria-label="Currently Playing"', html)
         self.assertIn("The Hobbit", html)
         self.assertIn("data-now-playing-title", html)
@@ -657,8 +657,8 @@ class SetupServerTest(unittest.TestCase):
         self.assertNotIn("library_id", PAGE)
 
     def test_admin_page_groups_controls_into_accessible_tabs(self) -> None:
-        self.assertIn("<title>Franz und Franz Pro</title>", PAGE)
-        self.assertIn('<h1 class="sr-only">Franz und Franz Pro</h1>', PAGE)
+        self.assertIn("<title>Franz and Franz Pro</title>", PAGE)
+        self.assertIn('<h1 class="sr-only">Franz and Franz Pro</h1>', PAGE)
         self.assertIn('class="app-brand"', PAGE)
         self.assertIn('<img src="/assets/franz/logo.png" alt="Franz"', PAGE)
         self.assertIn('<source srcset="/assets/franz/logo-dark.png" media="(prefers-color-scheme: dark)">', PAGE)
@@ -751,7 +751,7 @@ class SetupServerTest(unittest.TestCase):
     def test_system_card_shows_version_and_uses_in_page_confirmations(self) -> None:
         html = render_system_card()
 
-        self.assertIn("Software Version", html)
+        self.assertIn("Software version", html)
         self.assertIn(f"<strong>v{__version__}</strong>", html)
         self.assertIn('data-system-update-status', html)
         self.assertIn('data-system-update-description', html)
@@ -810,7 +810,7 @@ class SetupServerTest(unittest.TestCase):
 
         self.assertIn(">Chapter WiFi</div>", html)
         self.assertIn("open Wi-Fi network", html)
-        self.assertIn("Forget this WiFi network", html)
+        self.assertIn("Forget this Wi-Fi network", html)
         self.assertIn('data-confirm-panel="forget" hidden', html)
         self.assertIn('action="/wifi/forget"', html)
         self.assertNotIn("password", html.lower())
@@ -822,7 +822,7 @@ class SetupServerTest(unittest.TestCase):
         self.assertIn("open Wi-Fi network", html)
         self.assertIn("Connect to Wi-Fi", html)
         self.assertIn('action="/wifi"', html)
-        self.assertNotIn("Forget this WiFi network", html)
+        self.assertNotIn("Forget this Wi-Fi network", html)
 
     def test_wifi_forget_is_scheduled_after_five_second_response_window(self) -> None:
         timers = []

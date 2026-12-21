@@ -58,6 +58,7 @@ from .config import (
     valid_screen_saver_word,
     default_screen_saver_word,
     valid_sleep_timer_minutes,
+    valid_language,
 )
 from .library_cache import clear_cached_books
 from .player_state import clear_last_playback
@@ -119,7 +120,7 @@ COVER_CACHE_ITEMS = 6
 COVER_TIMEOUT_SECONDS = 6
 _cover_cache: dict[str, tuple[bytes, str]] = {}
 _cover_lock = threading.Lock()
-APP_TITLE = "Franz und Franz Pro"
+APP_TITLE = "Franz and Franz Pro"          # "Franz und Franz Pro" on the German page
 
 
 PAGE = """<!doctype html>
@@ -136,7 +137,7 @@ PAGE = """<!doctype html>
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="{device_name}">
   <meta name="application-name" content="{device_name}">
-  <title>Franz und Franz Pro</title>
+  <title>Franz and Franz Pro</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
@@ -147,7 +148,7 @@ PAGE = """<!doctype html>
 <body data-tab="overview">
   <header class="topbar">
     <div class="app-brand">
-      <h1 class="sr-only">Franz und Franz Pro</h1>
+      <h1 class="sr-only">Franz and Franz Pro</h1>
       <picture class="app-logo">
         <source srcset="/assets/franz/logo-dark.png" media="(prefers-color-scheme: dark)">
         <img src="/assets/franz/logo.png" alt="Franz" width="124" height="38">
@@ -172,6 +173,7 @@ PAGE = """<!doctype html>
       <h2 class="page-title">Settings</h2>
       {settings_card}
       {podcasts_card}
+      {language_card}
       <p class="footer-note">Franz - Made with 🤍 in Wuppertal</p>
     </section>
     <section class="tab-panel" id="panel-connections" role="tabpanel" aria-labelledby="tab-connections" data-tab-panel="connections" hidden>
@@ -265,7 +267,7 @@ HEALTH_PAGE = """<!doctype html>
       <div class="value {abs_class}">{abs_value}</div>
     </div>
     <div class="row">
-      <div class="label">Software Version</div>
+      <div class="label">Software version</div>
       <div class="value"><strong>v{version}</strong></div>
     </div>
     <div class="row">
@@ -299,7 +301,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             self.send_manifest()
             return
         if path == "/sw.js":
-            self.send_bytes(SERVICE_WORKER.encode("utf-8"), "text/javascript; charset=utf-8", "no-cache")
+            self.send_bytes(service_worker_script().encode("utf-8"), "text/javascript; charset=utf-8", "no-cache")
             return
         if path == "/player/cover":
             self.send_cover()
@@ -385,6 +387,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             "/profiles/remove": self.handle_profile_remove_post,
             "/settings/library-order": self.handle_library_sort_setting_post,
             "/settings/display-brightness": self.handle_display_brightness_setting_post,
+            "/settings/language": self.handle_language_setting_post,
             "/settings/playback-speed": self.handle_playback_speed_setting_post,
             "/settings/screensaver": self.handle_screen_saver_setting_post,
             "/settings/sleep": self.handle_sleep_setting_post,
@@ -670,6 +673,15 @@ class SetupHandler(BaseHTTPRequestHandler):
         save_config(replace(load_config(), display_brightness_percent=percent))
         self.redirect_home()
 
+    def handle_language_setting_post(self) -> None:
+        fields = self.post_fields()
+        if fields is None:
+            return
+        language = valid_language(one(fields, "language"))
+        if language:
+            save_config(replace(load_config(), language=language))
+        self.redirect_home()
+
     def handle_library_sort_setting_post(self) -> None:
         fields = self.post_fields()
         if fields is None:
@@ -805,6 +817,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             status_panel=render_status_panel(wifi, abs_state, player_status, bt_state, csrf_token),
             settings_card=render_settings_card(config, csrf_token),
             podcasts_card=render_podcasts_card(config, csrf_token),
+            language_card=render_language_card(config, csrf_token),
             listening_card=render_listening_card(),
             audiobookshelf_card=render_audiobookshelf_card(
                 config,
@@ -1660,8 +1673,8 @@ def render_settings_card(config: AppConfig, csrf_token: str = "") -> str:
     saver_options = [(SCREEN_SAVER_CHAPTER, "Name"), (SCREEN_SAVER_BOOKS, "Books"), (SCREEN_SAVER_CLOCK, "Clock")]
 
     sleep_row = render_row(
-        "moon", "night", "Still listening? check",
-        render_toggle("/settings/sleep", config.sleep_timer_enabled, "Still listening? check", csrf_input, " data-reload"),
+        "moon", "night", "“Still listening?” check",
+        render_toggle("/settings/sleep", config.sleep_timer_enabled, "“Still listening?” check", csrf_input, " data-reload"),
         "Asks on the display whether anyone is still awake",
     )
     if config.sleep_timer_enabled:
@@ -1715,6 +1728,25 @@ def render_settings_card(config: AppConfig, csrf_token: str = "") -> str:
     <div class="group">
       {render_row("click", "grey", "Control knob click sound", render_toggle("/settings/click", config.control_click_enabled, "Control knob click sound", csrf_input))}
       {render_row("voice", "red", "Spoken navigation", render_toggle("/settings/spoken-navigation", config.spoken_navigation_enabled, "Spoken navigation", csrf_input), "Reads menus aloud for children who cannot read yet")}
+    </div>
+    """
+
+
+LANGUAGE_OPTIONS = [("de", "Deutsch"), ("en", "English")]
+
+
+def render_language_card(config: AppConfig, csrf_token: str = "") -> str:
+    """Written in both languages on purpose: whoever switched by mistake still finds the way back."""
+    current = i18n.language()
+    form = (
+        f'<form method="post" action="/settings/language" data-async data-autosave data-reload>'
+        f"{render_csrf_input(csrf_token)}"
+        f'{render_segmented("language", LANGUAGE_OPTIONS, current, "Sprache · Language")}</form>'
+    )
+    return f"""
+    <h3 class="section-label" lang="de">Sprache · <span lang="en">Language</span></h3>
+    <div class="group">
+      {render_stack_row("globe", "blue", "Player and web app", form)}
     </div>
     """
 
@@ -1779,7 +1811,7 @@ def render_wifi_card(wifi: WifiStatus, csrf_token: str = "") -> str:
         <summary><span class="tile-icon blue">{web_ui.icon("wifi")}</span><div class="row-text"><div class="row-title">{html.escape(wifi.ssid)}</div><div class="row-sub ok">Connected</div></div><span class="chev">{web_ui.icon("chevron")}</span></summary>
         <div class="disclosure-body">
           <p class="section-foot" style="margin:0 0 12px">Forgetting this network will make the device form its own open Wi-Fi network. Connect to <code>{html.escape(SETUP_HOTSPOT_SSID)}</code>, then browse to <code>{html.escape(SETUP_HOTSPOT_URL)}</code>.</p>
-          <button class="btn danger" type="button" aria-expanded="false" aria-controls="confirm-forget" data-confirm-trigger="forget">Forget this WiFi network</button>
+          <button class="btn danger" type="button" aria-expanded="false" aria-controls="confirm-forget" data-confirm-trigger="forget">Forget this Wi-Fi network</button>
         </div>
         <div class="confirmation-panel" id="confirm-forget" data-confirm-panel="forget" hidden>
           <strong>Forget {html.escape(wifi.ssid)}?</strong>
@@ -1829,7 +1861,7 @@ def render_audiobookshelf_card(config: AppConfig, abs_status: tuple[bool, str], 
             <input class="field" id="password" name="password" type="password" autocomplete="current-password" required>
             <label class="field-label" for="profile_name">Profile name (optional)</label>
             <input class="field" id="profile_name" name="profile_name" placeholder="e.g. a child's name">
-            <div class="btn-row"><button class="btn" type="submit">Log In Player</button></div>
+            <div class="btn-row"><button class="btn" type="submit">Log in</button></div>
           </form>
         </div>
       </details>
@@ -1944,7 +1976,7 @@ def render_system_card(csrf_token: str = "", config: AppConfig | None = None) ->
       <div class="version-hero">
         <img src="/assets/icon-192.png" width="54" height="54" alt="">
         <div style="flex:1;min-width:0">
-          <span class="row-sub" style="margin:0">Software Version</span>
+          <span class="row-sub" style="margin:0">Software version</span>
           <strong>v{version}</strong>
           <span class="system-update-status" data-system-update-status aria-live="polite">Checking for updates...</span>
         </div>
@@ -1973,7 +2005,7 @@ def render_system_card(csrf_token: str = "", config: AppConfig | None = None) ->
     <div class="group">
       <div class="row">
         <span class="tile-icon grey">{web_ui.icon("power")}</span>
-        <div class="row-text"><div class="row-title">Reboot</div><div class="row-sub">Restart the Chapter player without changing its settings.</div></div>
+        <div class="row-text"><div class="row-title">Reboot</div><div class="row-sub">Restart the player without changing its settings.</div></div>
         <button class="btn secondary small" type="button" aria-expanded="false" aria-controls="confirm-reboot" data-confirm-trigger="reboot">Reboot</button>
       </div>
       <div class="confirmation-panel" id="confirm-reboot" data-confirm-panel="reboot" hidden>
@@ -2135,7 +2167,7 @@ def web_app_manifest() -> dict:
     return {
         "name": name,
         "short_name": name,
-        "description": APP_TITLE,
+        "description": i18n.web_text(APP_TITLE),
         "id": "/",
         "start_url": "/",
         "scope": "/",
@@ -2167,12 +2199,23 @@ self.addEventListener("fetch", (event) => {
     '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#120c1d;color:#f4effc;' +
     'font:17px -apple-system,system-ui,sans-serif;text-align:center"><div><img src="/assets/franz/sleep-dark.png" width="160" ' +
-    'alt=""><p>Der Player ist gerade nicht erreichbar.<br>Ist er eingeschaltet und im WLAN?</p>' +
-    '<p><a style="color:#f7c928" href="/">Nochmal versuchen</a></p></div>',
+    'alt=""><p>@UNREACHABLE@<br>@HINT@</p>' +
+    '<p><a style="color:#f7c928" href="/">@RETRY@</a></p></div>',
     {headers: {"Content-Type": "text/html; charset=utf-8"}}
   )));
 });
 """
+OFFLINE_TEXTS = {
+    "de": ("Der Player ist gerade nicht erreichbar.", "Ist er eingeschaltet und im WLAN?", "Nochmal versuchen"),
+    "en": ("The player cannot be reached right now.", "Is it switched on and on the Wi-Fi?", "Try again"),
+}
+
+
+def service_worker_script() -> str:
+    """The offline page speaks the language chosen on the device (a new script also updates the worker)."""
+    unreachable, hint, retry = OFFLINE_TEXTS.get(i18n.language(), OFFLINE_TEXTS["en"])
+    return (SERVICE_WORKER.replace("@UNREACHABLE@", unreachable).replace("@HINT@", hint)
+            .replace("@RETRY@", retry))
 
 
 def cover_url(item_id: str) -> str:

@@ -171,7 +171,7 @@ class Sh1122Display:
         # The service asks for a new frame about seven times a second. Most of
         # the time nothing changed: skip drawing, packing and the SPI transfer.
         covers = getattr(self, "covers", None)
-        state = (frame, self.battery, covers.generation if covers is not None else 0)
+        state = (frame, self.battery, covers.generation if covers is not None else 0, i18n.language())
         try:
             unchanged = state == getattr(self, "_last_frame", None)
         except Exception:

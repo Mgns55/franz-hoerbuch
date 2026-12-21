@@ -34,6 +34,7 @@ AMP_SHUTDOWN_GPIO = 17                    # physical pin 11 -> SD pin of the MAX
 DEFAULT_MQTT_PORT = 1883
 HEADPHONE_MAX_PERCENTS = (30, 40, 50, 60, 70, 80, 100)
 DEFAULT_HEADPHONE_MAX_PERCENT = 50
+LANGUAGES = ("de", "en")                  # "" = not chosen yet: CHAPTER_LANGUAGE of the service (de on the device)
 _CONFIG_LOCK = threading.RLock()
 
 
@@ -92,7 +93,8 @@ class AppConfig:
     headphone_max_percent: int = DEFAULT_HEADPHONE_MAX_PERCENT
     screen_saver_word: str = ""
     hide_finished: bool = False
-    display_brightness_percent: int = 100            # 20 (night) ... 100 (as delivered)                      # finished books disappear from the menu                      # empty = device name (hostname), e.g. "Franz"
+    display_brightness_percent: int = 100            # 20 (night) ... 100 (as delivered)
+    language: str = ""                               # "de", "en" or "" (follow CHAPTER_LANGUAGE)
 
     @property
     def is_ready(self) -> bool:
@@ -141,6 +143,7 @@ def load_config() -> AppConfig:
         screen_saver_word=valid_screen_saver_word(data.get("screen_saver_word")),
         hide_finished=bool(data.get("hide_finished", False)),
         display_brightness_percent=valid_display_brightness_percent(data.get("display_brightness_percent")),
+        language=valid_language(data.get("language")),
     )
 
 
@@ -158,6 +161,9 @@ def save_config(config: AppConfig) -> None:
             finalize_storage_file(path)
         finally:
             temporary_path.unlink(missing_ok=True)
+    from . import i18n
+
+    i18n.forget_language()
 
 
 def saved_auth_tokens(server_url: str, username: str) -> tuple[str, str]:
@@ -218,6 +224,11 @@ def valid_playback_speed(value: object) -> float:
     except (TypeError, ValueError):
         return DEFAULT_PLAYBACK_SPEED
     return speed if speed in PLAYBACK_SPEEDS else DEFAULT_PLAYBACK_SPEED
+
+
+def valid_language(value: object) -> str:
+    language = str(value or "").strip().lower()[:2]
+    return language if language in LANGUAGES else ""
 
 
 def valid_screen_saver_word(value: object) -> str:
