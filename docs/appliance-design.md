@@ -1,6 +1,16 @@
-# Appliance Design
+<img src="assets/franz/thinking.png" alt="Franz thinking" width="96" align="right">
 
-This project is a small kid-friendly audiobook appliance. The released build works on its own with a built-in speaker and can optionally send audio to a paired Bluetooth speaker or headphones. Sonos and AirPlay output are not currently implemented.
+# Franz – Appliance Design
+
+Franz is a small kid-friendly audiobook appliance. The released build works on its own with a built-in speaker and can optionally send audio to a paired Bluetooth speaker or headphones. Sonos and AirPlay output are not currently implemented.
+
+## Franz On The Display
+
+The display is drawn for first readers: covers, large icons instead of words (⌂ ⏮ ⏯ ⏭ ☾), the Andika typeface and Franz, the mascot, with twelve moods. Franz waits while a book loads, gets excited when Wi-Fi connects, looks confused when there are no books, asks "Still listening?" at bedtime and sleeps on the screen saver. The pictures come from `design/franz/` and are turned into 16 grey levels by `tools/make_assets.py`.
+
+<p align="center"><img src="assets/franz/display.png" alt="Franz screens: start, library with cover, A–Z bar, playback, still listening, sleep timer, profile choice, screen saver" width="680"></p>
+
+The sections below describe the original two-line layout and behaviour the player is built on; the screens have since been redrawn as shown above.
 
 ## Recommended Hardware
 
@@ -173,7 +183,7 @@ The MAX98357A speaker output is differential. Connect the speaker only between t
 
 ## USB-C Power
 
-Use the Adafruit 5993 vertical USB-C breakout as the appliance's rear power port. Chapter uses this connector for power only; leave `D+`, `D-`, `CC`, and `SBU` unwired.
+Use the Adafruit 5993 vertical USB-C breakout as the appliance's rear power port. The player uses this connector for power only; leave `D+`, `D-`, `CC`, and `SBU` unwired.
 
 For power, solder the positive lead to either Adafruit 5993 pad labeled `VBUS` and the negative lead to either pad labeled `GND`. Its two breakout rows duplicate the same connections, so either matching pair may be used. `VBUS` carries raw USB 5 V. Use red wire for `VBUS` and black wire for `GND`, and do not use the `CC`, `SBU`, `D+`, or `D-` pads as power connections.
 
@@ -197,7 +207,7 @@ USB-C GND  -> Pi GND / amp GND
 
 Do not put the fuse in series with `GND`, `D+`, or `D-`.
 
-Adafruit specifies this breakout arrangement for 5 V at up to 1.5 A. Raspberry Pi recommends a 2 A-capable supply for the Zero 2 W, so the tested 5993 is the limiting part of this power path. If Chapter reports undervoltage, reboots at high volume, or behaves unreliably, replace the input path with a regulated 5 V solution rated for at least 2 A.
+Adafruit specifies this breakout arrangement for 5 V at up to 1.5 A. Raspberry Pi recommends a 2 A-capable supply for the Zero 2 W, so the tested 5993 is the limiting part of this power path. If the player reports undervoltage, reboots at high volume, or behaves unreliably, replace the input path with a regulated 5 V solution rated for at least 2 A.
 
 Powering through a 5 V header pin bypasses the Pi's normal input protection. Verify polarity and voltage before connecting power, and never power the appliance through the 5993 and the Pi's original `PWR IN` micro-USB port simultaneously.
 
@@ -264,9 +274,9 @@ The web interface shows separate status rows for Wi-Fi, Audiobookshelf, Bluetoot
 - Keep ports reachable for service, but hide them from everyday use.
 - Add a small service hatch for the microSD card if possible.
 
-## Render Reference
+## Render Reference (Original Prototype)
 
-Use the current 3D printed prototype as the visual reference for future renders:
+The original 3D printed prototype that Franz grew out of looked like this:
 
 - Matte off-white PLA body and front cover with visible fine print texture.
 - Warm tan/brown printed knobs with ridged/scalloped edges and textured top faces.

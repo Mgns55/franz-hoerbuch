@@ -1,169 +1,233 @@
-# Chapter Player for Audiobookshelf
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/franz/logo-dark.png">
+    <img src="docs/assets/franz/logo.png" alt="Franz" width="440">
+  </picture>
+</p>
 
-> **Deutsche Fassung** von [chrismtopher/chapter](https://github.com/chrismtopher/chapter) mit deutscher Oberfläche, abschaltbarem Bluetooth und Leistungsverbesserungen für den Raspberry Pi Zero. Installation:
->
-> ```bash
-> curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.6/scripts/install-raspberry-pi.sh | bash
-> ```
->
-> **Zusätzlich in dieser Fassung**
->
-> - **Serien** erscheinen im Menü als ein Eintrag; erst nach Auswahl kommen die einzelnen Folgen (in Reihenfolge). Abschaltbar unter *Optionen → Serien zusammenfassen*.
-> - **Offline-Speicher**: gehörte Bücher liegen danach auf der SD-Karte, starten sofort und laufen auch ohne WLAN.
-> - **Profile** (z. B. ein Audiobookshelf-Benutzer pro Kind): unter *Verbindung → Audiobookshelf* mit Profilname anmelden; am Player Menü-Knopf 3 Sekunden halten zum Wechseln (wenn Bluetooth aus ist).
-> - **Akku** (PiSugar 3 / 3 Plus, wird automatisch erkannt): Ladestand im Display, Ansage bei 15 %, sauberes Herunterfahren bei 5 %.
-> - **3,12″-Display** (SSD1322, z. B. UN312-5664-7): unter *System → Hardware → Display* wählen; lange Titel stehen dort zweizeilig. Steht das Bild auf dem Kopf: „3,12 Zoll gedreht“.
-> - **Kein Knacken**: Verstärker im Leerlauf abschalten – dazu den SD-Pin des MAX98357A mit GPIO 17 (Pin 11) verbinden und unter *System → Hardware* einschalten.
-> - **Home Assistant** per MQTT (automatische Erkennung): Status, Titel, Kapitel, Akku, Hörzeit, Lautstärke, Abspielen/Pause, Profilwahl.
-> - **Kopfhörer** (optional, Buchse an der Klinke des Pi): unter *System → Hardware → Kopfhörerbuchse* einschalten; Umschalten über das Schnellmenü (Menü-Knopf 3 Sekunden halten), die Setup-Seite oder Home Assistant. Eigene Höchstlautstärke für Kopfhörer.
-> - **Flüssige Bedienung beim Hören** (v0.3.32): Dateiwechsel, WLAN-Abfrage und Lautstärke-Blenden laufen im Hintergrund, die Bibliothek wird während der Wiedergabe nur noch alle 15 Minuten in schlanker Form geladen.
-> - **Uhr als Bildschirmschoner** im 24-Stunden-Format.
-> - **Einschlaf-Timer am Gerät**: im Abspiel-Bildschirm auf *Nacht* → 15 Min, 30 Min oder Kapitelende; die Restzeit steht dann auf dem Knopf.
-> - **Sortierung nach Datum hinzugefügt** (neueste zuerst) und **abgeschlossene Hörbücher ausblenden** unter *Optionen*.
-> - **Hörzeit-Übersicht** für Eltern im Bereich *Hörzeit*: heute, letzte 7 Tage als Balken, meistgehörte Bücher, Hören nach 20 Uhr.
-> - **Web-App fürs Handy** (v0.5.0): Dock mit *Jetzt · Hörzeit · Optionen · Verbindung · System*; auf *Jetzt* das laufende Hörbuch mit Cover, Kapitel, Fortschritt, ±30 s, Lautstärke, Nacht-Timer, Ausgabe und Profilwahl. Einstellungen speichern sofort. Hell/Dunkel folgt dem Handy.
->   Installieren: Setup-Seite (z. B. `http://franz.local`) im Safari öffnen → Teilen → *Zum Home-Bildschirm*. Unter Android in Chrome: Menü → *Zum Startbildschirm hinzufügen*.
-> - **Franz-Display für Erstleser** (v0.5.1): Kawaii-Franz als Maskottchen (Start, „Hörst du noch?“, Moment …, Ruhebild), Cover in Bibliothek und Wiedergabe (einmal im Hintergrund geladen, danach offline), Symbole statt Wörter (⌂ ⏮ ⏯ ⏭ ☾), Lautstärke als Treppe, Nacht-Menü und „Wer hört?“ mit allen Auswahlen auf einen Blick, Akku nur wenn er knapp wird. Schrift: Andika (für Leseanfänger). Bilder und Schriften baut `tools/make_assets.py`.
-> - **Neuer Franz** (v0.5.2): 12 Stimmungen, Logo und App-Icon aus `design/franz/` – auf dem Display (Startbild, Meldungen, Easter Eggs: „Was ist denn hier los?!“ ärgerlich, „Hoppla!“ überrascht), in der Web-App (Logo, Favicon, App-Icon, Leerzustände, Meldungen).
-> - **Franz-Feinschliff** (v0.5.4): überarbeitete Stimmungen, Logo und App-Icon; in der Web-App eine Standby-Animation, wenn nichts läuft, und der Franz-Startbildschirm beim Öffnen der installierten App auf dem iPhone.
-> - **Buchstaben-Leiste** (v0.5.5): Beim Drehen durch die Bibliothek erscheint statt der Autorenzeile eine #A–Z-Leiste; eine helle Pille gleitet zum Anfangsbuchstaben, danach kommt der Autor zurück. Cover und Titel bleiben immer frei. Während der Bewegung zeichnet das Display 30 Bilder pro Sekunde.
-> - **Deutsch oder Englisch** (v0.5.6): In den Einstellungen unter „Sprache · Language“ umschaltbar, Deutsch ist Standard. Die Wahl gilt sofort für Display, Sprachnavigation, Web-App, Offline-Seite und die Namen in Home Assistant (die Entitäts-IDs bleiben gleich).
+<p align="center">
+  <b>Der Hörbuch-Player für Kinder.</b><br>
+  Zwei Drehknöpfe, ein kleines Display und Franz, der mitfühlt.<br>
+  Die Hörbücher kommen von deinem eigenen <a href="https://www.audiobookshelf.org">Audiobookshelf</a>-Server.
+</p>
 
-[![CI](https://github.com/chrismtopher/chapter/actions/workflows/ci.yml/badge.svg)](https://github.com/chrismtopher/chapter/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/Mgns55/franz-hoerbuch/actions/workflows/ci.yml"><img src="https://github.com/Mgns55/franz-hoerbuch/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/Mgns55/franz-hoerbuch/releases"><img src="https://img.shields.io/github/v/release/Mgns55/franz-hoerbuch?label=Version&color=8b3fa8" alt="Version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-f7c928" alt="MIT-Lizenz"></a>
+</p>
 
-A simple Raspberry Pi friendly Chapter player for Audiobookshelf.
+<p align="center"><a href="#english">English version below</a></p>
 
-Current release: **[v0.3.12](https://github.com/chrismtopher/chapter/releases/tag/v0.3.12)**
+---
 
-Chapter Player for Audiobookshelf is an independent third-party project and is not affiliated with or supported by the Audiobookshelf project.
+## Das ist Franz
 
-Chapter is a native Linux appliance app built with Python and GStreamer. It signs in to Audiobookshelf with a dedicated user account, securely stores the server-issued tokens, shows a simple two-line OLED library and playback interface, resumes from Audiobookshelf progress, and syncs progress back while listening.
+<img src="docs/assets/franz/normal.png" alt="Franz schaut freundlich" width="110" align="right">
 
-The target device is a small enclosure with a 2.08 inch SH1122 SPI OLED, two KY-040 rotary encoders, a MAX98357A I2S amp, and an internal speaker.
+Franz ist ein kleiner Kasten mit zwei Drehknöpfen und einem Display. Kinder suchen sich damit selbst ein Hörbuch aus, drücken auf Start und hören zu. Es gibt keinen Touchscreen, kein Internet-Gestöber und keine Werbung. Franz merkt sich, wo man aufgehört hat. Die Eltern richten alles bequem am Handy ein.
 
-## Quick Install
+Es gibt Franz in zwei Größen:
 
-Flash Raspberry Pi OS Lite onto a Raspberry Pi Zero 2 W/WH, enable SSH, and connect to the Pi. The recommended setup username is `chapter` and hostname is `chapter-player`.
+| | **Franz** | **Franz Pro** |
+|---|---|---|
+| Display | 2,08″-OLED (SH1122) | 3,12″-OLED (SSD1322) |
+| Rechner | Raspberry Pi 3 A+ | Raspberry Pi 3 A+ auf PiSugar 3 Plus (Akku) |
+| Gehäuse | [Rückteil für den Pi 3 A+](hardware/case/pi3a/) | [Variante „Radio“](hardware/case/pro/) mit eigener Lautsprecherkammer |
 
-Then run:
+Auf dem Display zeigt Franz Cover, Titel und große Symbole statt langer Wörter. Die Schrift ist Andika, eine Schrift für Leseanfänger. Wer noch gar nicht lesen kann, schaltet die Sprachnavigation ein: Dann liest Franz die Menüs vor.
+
+<p align="center"><img src="docs/assets/franz/display.png" alt="Bildschirme von Franz: Startbild, Bibliothek mit Cover, A–Z-Leiste, Wiedergabe, „Hörst du noch?“, Nacht-Timer, Profilwahl und Ruhebild" width="760"></p>
+
+## Franz hat Gefühle
+
+Franz zeigt, wie es ihm gerade geht. Er wartet, wenn ein Buch lädt, freut sich über eine neue WLAN-Verbindung, schaut verwirrt, wenn keine Bücher da sind, und schläft im Ruhebild. Dieselben Gesichter tauchen auch in der Web-App auf.
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/assets/franz/normal.png" width="92" alt=""><br><sub>Normal</sub></td>
+    <td align="center"><img src="docs/assets/franz/play.png" width="92" alt=""><br><sub>Spielt</sub></td>
+    <td align="center"><img src="docs/assets/franz/sleep.png" width="92" alt=""><br><sub>Schläft</sub></td>
+    <td align="center"><img src="docs/assets/franz/listen.png" width="92" alt=""><br><sub>Hört zu</sub></td>
+    <td align="center"><img src="docs/assets/franz/wait.png" width="92" alt=""><br><sub>Moment …</sub></td>
+    <td align="center"><img src="docs/assets/franz/ask.png" width="92" alt=""><br><sub>Fragt</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/franz/excited.png" width="92" alt=""><br><sub>Begeistert</sub></td>
+    <td align="center"><img src="docs/assets/franz/sad.png" width="92" alt=""><br><sub>Traurig</sub></td>
+    <td align="center"><img src="docs/assets/franz/confused.png" width="92" alt=""><br><sub>Verwirrt</sub></td>
+    <td align="center"><img src="docs/assets/franz/surprised.png" width="92" alt=""><br><sub>Überrascht</sub></td>
+    <td align="center"><img src="docs/assets/franz/angry.png" width="92" alt=""><br><sub>Ärgerlich</sub></td>
+    <td align="center"><img src="docs/assets/franz/thinking.png" width="92" alt=""><br><sub>Nachdenklich</sub></td>
+  </tr>
+</table>
+
+Wer einen Knopf sehr lange gedrückt hält, erlebt Franz übrigens von einer ganz anderen Seite. Mehr wird nicht verraten.
+
+## Installation
+
+<img src="docs/assets/franz/wait.png" alt="Franz wartet geduldig" width="110" align="right">
+
+1. **Raspberry Pi OS Lite** mit dem Raspberry Pi Imager auf die microSD-Karte schreiben. Dabei SSH einschalten, den Hostnamen `franz` (oder `franzpro`) und den Benutzernamen `chapter` wählen. Der Benutzername ist ein technischer Name aus der Zeit vor Franz, die Dienste erwarten ihn genau so.
+2. Per SSH verbinden: `ssh chapter@franz.local`
+3. Installieren und neu starten:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chrismtopher/chapter/v0.3.12/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.6/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
-The installer handles the software setup:
+Das Installationsskript richtet alles ein: Systempakete, SPI und Display, den Verstärker MAX98357A, Bluetooth-Audio, die Web-App auf Port 80 und das Einrichtungs-WLAN. Spätere Updates installierst du bequem in der Web-App unter *System*.
 
-- system packages
-- project clone/update in `/home/chapter/audiobookshelf-player`
-- SPI enablement
-- MAX98357A I2S audio and ALSA config
-- setup web page service
-- OLED service and boot splash
-- port 80 setup-page proxy
-- captive portal DNS helper
-- Bluetooth unblock helper
-- BlueALSA Bluetooth audio backend
+Verkabelung, Netzteil und Fehlersuche stehen ausführlich (auf Englisch) in der [Bau- und Installationsanleitung](docs/raspberry-pi-zero-2w-install.md). Einkaufsliste: [docs/hardware-links.md](docs/hardware-links.md). Gehäuse zum Drucken: [hardware/case](hardware/case).
 
-For the complete hardware, flashing, wiring, setup, and troubleshooting walkthrough, see the [Raspberry Pi Zero 2 W install guide](docs/raspberry-pi-zero-2w-install.md).
+## Erste Einrichtung
 
-## Hardware
+<img src="docs/assets/franz/ask.png" alt="Franz fragt nach" width="110" align="right">
 
-Recommended build:
-
-- Raspberry Pi Zero 2 WH, or Raspberry Pi Zero 2 W with a soldered 40-pin header
-- 16 GB or larger microSD card
-- Regulated 5 V power supply rated for at least 2 A; see the install guide for the Adafruit 5993's 1.5 A power-path limitation
-- 2.08 inch 256x64 SH1122 SPI OLED
-- Two KY-040 rotary encoder modules
-- MAX98357A I2S mono amplifier breakout
-- 4 ohm speaker
-- 1.5 A inline fuse on the USB-C 5 V positive lead
-- 3 mm warm-white power indicator LED for the lower-right front-cover hole
-- Cross-connect wires for component wiring
-
-The wiring tables are in the [install guide](docs/raspberry-pi-zero-2w-install.md#wire-the-hardware).
-
-Purchase links for the recommended parts are in [docs/hardware-links.md](docs/hardware-links.md).
-
-Printable case files are in [hardware/case](hardware/case).
-
-## Setup
-
-After installation and reboot, open the setup page from a phone or computer on the same network:
+Beim ersten Start kennt Franz dein WLAN noch nicht. Dann öffnet er ein eigenes, offenes WLAN:
 
 ```text
-http://chapter-player.local
+Netzwerk:  Chapter-Setup
+Passwort:  keins
+Adresse:   http://10.42.0.1
 ```
 
-If the player is not connected to Wi-Fi, it starts an open setup hotspot:
+Verbinde dein Handy mit diesem Netzwerk und öffne die Adresse. Dort gibst du dein WLAN und danach die Anmeldung für Audiobookshelf ein. Lege für Franz am besten einen eigenen Audiobookshelf-Benutzer an, der nur die Kinderbibliothek sehen darf.
 
-```text
-Network:  Chapter-Setup
-Password: none
-Page:     http://10.42.0.1
-```
+Danach findest du Franz im Heimnetz unter `http://franz.local` (bzw. `http://franzpro.local`).
 
-The setup page lets you enter your Wi-Fi details and log the player into Audiobookshelf. Create a dedicated Audiobookshelf user for the player and restrict that user to the appropriate library or tags.
+Zum Ausdrucken gibt es eine [Schnellstart-Karte](docs/first-boot-quick-start.pdf) ([als Bild](docs/first-boot-quick-start.jpg)) und eine [Kurzanleitung](docs/first-boot-one-sheet.md).
 
-For a simple handout, see the [first boot one-sheet](docs/first-boot-one-sheet.md).
+## Bedienung
 
-For a package-style quick start card, open the [PDF](docs/first-boot-quick-start.pdf) or [JPG](docs/first-boot-quick-start.jpg).
+<img src="docs/assets/franz/play.png" alt="Franz spielt ein Hörbuch" width="110" align="right">
 
-## Controls
+**Menü-Knopf (links)**
 
-- Turn the Select knob to browse books.
-- Click the Select knob to choose.
-- Turn the Volume knob to change volume.
-- Click the Volume knob to mute or unmute.
-- Hold the Volume knob for 10 seconds to show the setup address.
-- Hold the Select knob for 3 seconds to open the Bluetooth menu.
-- In the Bluetooth menu, turn the Select knob to choose `Enable`, `Disable`, `Pair`, `Unpair`, or `Back`, then click to select.
-- To pair a speaker or headphones, put the device in pairing mode, choose `Pair`, wait for the device list, turn to the device name, and click to connect.
-- Parents can enable `Spoken navigation` on the Settings tab to have the player read highlighted book titles and controls aloud. It is disabled by default.
-- With spoken navigation enabled, Volume-knob changes are announced at 10% intervals, volume stops at 10%, and pressing the Volume knob does not mute the player.
+- Drehen: durch die Bücher und Menüs blättern. Beim schnellen Drehen erscheint eine A–Z-Leiste, an der man sieht, wo man gerade ist.
+- Drücken: auswählen, abspielen, pausieren.
+- 3 Sekunden halten: Schnellmenü mit Profil („Wer hört?“) und Kopfhörer/Lautsprecher. Bei eingeschaltetem Bluetooth öffnet sich das Bluetooth-Menü.
 
-## Features
+**Lautstärke-Knopf (rechts)**
 
-- Two-line SH1122 OLED library and playback UI
-- Select and Volume rotary controls
-- Internal speaker playback through GStreamer
-- Audiobookshelf login through the local setup page
-- Admin web page player controls, including play/pause and volume
-- Configurable `1x`, `1.5x`, and `2x` playback speed
-- Configurable library ordering by title or author last name
-- Optional offline spoken navigation for book titles and controls using a tuned eSpeak NG voice
-- System-tab software update checks and one-button stable release installation
-- Resume from Audiobookshelf progress
-- Periodic progress sync back to Audiobookshelf
-- Multi-file audiobook playback
-- Continue/start-over prompt when a book has listening history
-- Wi-Fi setup fallback hotspot
+- Drehen: lauter und leiser, als Treppe auf dem Display.
+- Drücken: stumm und wieder laut.
+- 10 Sekunden halten: Franz zeigt seine Adresse im Heimnetz.
 
-## Security
+Beim Abspielen gibt es unten fünf Symbole: ⌂ zurück zur Bibliothek, ⏮ ⏭ Kapitel zurück und vor (mit Nachfrage), ⏯ Pause und ☾ für den Nacht-Timer.
 
-The administration page is intentionally passwordless and is intended only for a trusted private home network. Anyone who can reach it can control or reset the player. Do not expose the player to the internet, configure router port forwarding, or connect it to an untrusted network.
+## Für die Nacht
 
-CSRF protection prevents unrelated websites from submitting commands through your browser, but it does not authenticate people already connected to the same network. Use a dedicated, restricted Audiobookshelf account for the player. See the full [security policy](SECURITY.md) for details and vulnerability-reporting instructions.
+<img src="docs/assets/franz/sleep.png" alt="Franz schläft" width="110" align="right">
 
-## Development
+- **Nacht-Timer** direkt am Gerät: 15 Minuten, 30 Minuten oder bis zum Kapitelende. Die Restzeit steht auf dem Knopf.
+- **„Hörst du noch?“**: Nach einer einstellbaren Zeit fragt Franz auf dem Display nach. Antwortet niemand, macht er Pause.
+- **Ruhebild**: Nach ein paar Minuten ohne Bedienung zeigt Franz eine Uhr, seinen Namen oder die Bücher, mit einstellbarer Helligkeit.
+- **Höchstlautstärke für Kopfhörer**, damit die Ohren geschont werden.
 
-Run the test suite with:
+## Die Web-App
+
+<img src="docs/assets/franz/excited.png" alt="Franz ist begeistert" width="110" align="right">
+
+Die Eltern steuern Franz über eine Web-App im Heimnetz. Sie lässt sich auf dem iPhone über *Teilen → Zum Home-Bildschirm* (Android: *Zum Startbildschirm hinzufügen*) wie eine echte App installieren, mit Franz als Icon und Startbildschirm.
+
+<p align="center"><img src="docs/assets/franz/web-app.png" alt="Web-App: Jetzt, Hörzeit und Einstellungen" width="760"></p>
+
+- **Jetzt**: das laufende Hörbuch mit Cover, Kapitel, Fortschritt, ±30 Sekunden, Lautstärke, Nacht-Timer, Ausgabe und Profil. Läuft nichts, zeigt Franz eine kleine Animation.
+- **Hörzeit**: wie lange heute und in den letzten 7 Tagen gehört wurde, die meistgehörten Bücher und wie viel nach 20 Uhr.
+- **Optionen**: Tempo, Sortierung, Serien zusammenfassen, fertige Bücher ausblenden, Helligkeit, Ruhebild, Klickgeräusch, Sprachnavigation, Podcasts und die Sprache.
+- **Verbindung**: WLAN, Audiobookshelf-Profile, Home Assistant, Bluetooth.
+- **System**: Updates, Offline-Speicher, Neustart, Hardware.
+
+Hell oder dunkel folgt dem Handy. Alle Einstellungen speichern sofort.
+
+## Was Franz sonst noch kann
+
+<img src="docs/assets/franz/listen.png" alt="Franz hört aufmerksam zu" width="110" align="right">
+
+- **Serien** erscheinen als ein Eintrag. Erst nach der Auswahl kommen die Folgen, in der richtigen Reihenfolge.
+- **Offline**: Gehörte Bücher liegen danach auf der SD-Karte, starten sofort und laufen auch ohne WLAN.
+- **Profile**: ein Audiobookshelf-Benutzer pro Kind, jedes mit eigenem Hörstand. Gewechselt wird am Gerät über das Schnellmenü.
+- **Podcasts** von Apple Podcasts oder per RSS, jeweils mit der neuesten Folge.
+- **Akku** (PiSugar 3 / 3 Plus, wird automatisch erkannt): Franz warnt bei 15 % und fährt bei 5 % sauber herunter.
+- **Kopfhörer** an der Klinke des Pi, umschaltbar am Gerät, in der Web-App oder über Home Assistant.
+- **Kein Knacken**: Der Verstärker schaltet sich im Leerlauf ab, wenn sein SD-Pin an GPIO 17 hängt.
+- **Bluetooth-Lautsprecher** lassen sich am Gerät koppeln, Bluetooth ist abschaltbar.
+- **Deutsch oder Englisch**: In den Optionen unter „Sprache · Language“. Die Wahl gilt sofort für Display, Sprachnavigation, Web-App und Home Assistant.
+
+## Home Assistant
+
+<img src="docs/assets/franz/thinking.png" alt="Franz denkt nach" width="110" align="right">
+
+Unter *Verbindung → Smart Home* trägst du deinen MQTT-Broker ein. Franz erscheint dann von selbst in Home Assistant, mit Status, Titel, Autor, Kapitel, Fortschritt, Akku, Hörzeit heute, Lautstärke, Abspielen/Pause, Ausgabe und Profilwahl. Die Namen folgen der eingestellten Sprache, die Entitäts-IDs bleiben immer gleich.
+
+## Wenn etwas nicht klappt
+
+<img src="docs/assets/franz/confused.png" alt="Franz ist verwirrt" width="110" align="right">
+
+- **Franz findet das WLAN nicht mehr?** Er öffnet dann wieder sein Einrichtungs-WLAN `Chapter-Setup`.
+- **Adresse vergessen?** Den Lautstärke-Knopf 10 Sekunden halten.
+- **„Keine Bücher“?** Prüfen, ob der Audiobookshelf-Benutzer die Bibliothek sehen darf.
+- **Alles andere**: Die Fehlersuche in der [Installationsanleitung](docs/raspberry-pi-zero-2w-install.md#troubleshooting) zeigt, wo die Protokolle liegen.
+
+## Sicherheit
+
+<img src="docs/assets/franz/surprised.png" alt="Franz ist überrascht" width="110" align="right">
+
+Die Web-App hat absichtlich kein Passwort und gehört nur ins eigene Heimnetz. Wer sie erreicht, kann Franz steuern und zurücksetzen. Gib Franz deshalb nie per Portfreigabe ins Internet und häng ihn nicht in fremde Netze. Ein CSRF-Schutz verhindert, dass fremde Webseiten über deinen Browser Befehle schicken. Mehr dazu und wie du Sicherheitslücken meldest: [SECURITY.md](SECURITY.md).
+
+<details>
+<summary><b>Was bisher dazukam</b></summary>
+
+- **0.5.6**: Deutsch oder Englisch, umschaltbar in den Optionen.
+- **0.5.5**: A–Z-Leiste beim schnellen Drehen, Cover und Titel bleiben frei.
+- **0.5.4**: überarbeiteter Franz, Standby-Animation in der Web-App, Startbildschirm auf dem iPhone.
+- **0.5.2**: Franz mit 12 Stimmungen, Logo und App-Icon.
+- **0.5.1**: Display für Erstleser mit Cover, Symbolen und der Schrift Andika; Web-App mit fester Leiste unten.
+- **0.5.0**: neue Web-App mit *Jetzt*, *Hörzeit*, *Optionen*, *Verbindung* und *System*.
+- **0.3.32**: flüssige Bedienung beim Hören, 24-Stunden-Uhr als Ruhebild, Easter Eggs.
+- **0.3.28**: Nacht-Timer am Gerät, Sortierung nach Datum, fertige Bücher ausblenden.
+- **0.3.20**: Kopfhörer mit Schnellmenü und eigener Höchstlautstärke.
+- **0.3.18**: Serien, Profile, Akku, 3,12″-Display, Home Assistant, Hörzeit-Übersicht, Offline-Speicher.
+- **0.3.13**: deutsche Oberfläche, Bluetooth abschaltbar, flüssigeres Display.
+
+Ältere Einträge: [CHANGELOG.md](CHANGELOG.md).
+</details>
+
+## Entwicklung
 
 ```bash
-python3 -m unittest discover -s tests
+python3 -m pytest -q                    # alle Tests
+tests/mock_raspberry_pi_install.sh      # Installation in einer Raspberry-Pi-Attrappe
+python3 tools/make_assets.py            # Franz-Bilder, App-Icons, Startbilder und diese Grafiken neu bauen
 ```
 
-Run the isolated Raspberry Pi OS Lite installer simulation with:
+Die Zeichnungen von Franz liegen in [design/franz](design/franz). Wie Display und Bedienung gedacht sind, steht in [docs/appliance-design.md](docs/appliance-design.md).
+
+## Herkunft und Lizenz
+
+<img src="docs/assets/franz/sleep.png" alt="" width="90" align="right">
+
+Franz ist aus [Chapter](https://github.com/chrismtopher/chapter) von chrismtopher entstanden, einem Audiobookshelf-Player für den Raspberry Pi. Vielen Dank dafür! Seitdem hat Franz ein eigenes Gesicht, eine deutsche Oberfläche und viele neue Funktionen bekommen. Ein paar technische Namen (der Benutzer `chapter`, das Einrichtungs-WLAN `Chapter-Setup`, die Dateinamen der Gehäuse) stammen noch aus dieser Zeit.
+
+Franz steht wie das Original unter der [MIT-Lizenz](LICENSE). Die Schriften Andika und JetBrains Mono stehen unter der SIL Open Font License. Franz ist ein unabhängiges Projekt und gehört nicht zum Audiobookshelf-Projekt.
+
+---
+
+## English
+
+<img src="docs/assets/franz/play.png" alt="Franz playing an audiobook" width="110" align="right">
+
+**Franz is an audiobook player for kids**: two rotary knobs, a small OLED and a friendly mascot with twelve moods. It plays from your own [Audiobookshelf](https://www.audiobookshelf.org) server, keeps listened books offline and syncs progress back. Parents control it from a web app on the home network (installable on the phone's home screen), with a now-playing view, listening statistics, sleep timer and settings. It comes as **Franz** (2.08″ SH1122, Raspberry Pi 3 A+) and **Franz Pro** (3.12″ SSD1322, Pi 3 A+ on a PiSugar 3 Plus battery).
+
+The interface is German by default. Switch to English in the web app under *Optionen → Sprache · Language*; display, spoken navigation, web app and Home Assistant names follow at once.
+
+Install on Raspberry Pi OS Lite (user `chapter`, hostname `franz`):
 
 ```bash
-tests/mock_raspberry_pi_install.sh
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.6/scripts/install-raspberry-pi.sh | bash
+sudo reboot
 ```
 
-See [docs/appliance-design.md](docs/appliance-design.md) for hardware notes, UI behavior, and future direction.
-
-Release history is recorded in [CHANGELOG.md](CHANGELOG.md).
-
-## License
-
-This project is open source under the terms of the [MIT License](LICENSE).
+Then join the open Wi-Fi `Chapter-Setup`, open `http://10.42.0.1` and enter your Wi-Fi and Audiobookshelf login. Wiring, power and troubleshooting: [build and install guide](docs/raspberry-pi-zero-2w-install.md). Franz grew out of [Chapter](https://github.com/chrismtopher/chapter) by chrismtopher and is MIT licensed.

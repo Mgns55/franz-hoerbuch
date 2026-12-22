@@ -1,4 +1,6 @@
-# Chapter Pro – Gehäuse Variante A „Radio“
+<img src="../../../docs/assets/franz/excited.png" alt="Franz ist begeistert" width="96" align="right">
+
+# Franz Pro – Gehäuse Variante A „Radio“
 
 224 × 135 × 105 mm (B × H × T). Passt auf das Druckbett des AnkerMake M5 (235 × 235 mm).
 
@@ -12,7 +14,7 @@
   - rechnerisch Qtc ≈ 0,86 und fc ≈ 125 Hz
   - mit etwas Dämmwolle etwas tiefer
 - MAX98357A
-- 2 × KY-040 oben, ohne Beschriftung (links Menü, rechts Lautstärke; vor dem rechten Knopf ist ein kleines Lautstärke-Symbol eingraviert), befestigt wie im Original-Chapter (zwei Dome mit M2,5-Einsätzen je Drehgeber, Knopf in einer 21-mm-Mulde). Unter jeder Halterung steht eine Stützwand bis zur Front: Beim Druck mit der Front nach unten tragen sich Steg und Säulen damit selbst, und die Halterung ist steifer.
+- 2 × KY-040 oben, ohne Beschriftung (links Menü, rechts Lautstärke; vor dem rechten Knopf ist ein kleines Lautstärke-Symbol eingraviert), befestigt wie im Originalgehäuse (zwei Dome mit M2,5-Einsätzen je Drehgeber, Knopf in einer 21-mm-Mulde). Unter jeder Halterung steht eine Stützwand bis zur Front: Beim Druck mit der Front nach unten tragen sich Steg und Säulen damit selbst, und die Halterung ist steifer.
 - 3,5-mm-Kopfhörerbuchse (YACSEJAO D-Typ-Einbaukabel, 18 cm) an der rechten Seite auf halber Höhe, **von innen** montiert: außen sieht man nur die runde schwarze Front (Loch Ø 20,6 mm), keine Schrauben. Das Kabel steckt in der Klinkenbuchse des Pi 3 A+
 - Kein eigener Einschaltknopf: Ein- und Ausschalten über die Taste des PiSugar
 - „Franz Pro“ ist klein auf der Unterseite eingraviert
@@ -34,7 +36,7 @@
 
 ## Kleinteile
 
-- **Gewindeeinsätze M2,5** (Ø 3,1 mm Bohrung, wie beim Original-Chapter): 6 Stück – 4 für die Drehgeber, 2 für den Verstärker
+- **Gewindeeinsätze M2,5** (Ø 3,1 mm Bohrung, wie beim Originalgehäuse): 6 Stück – 4 für die Drehgeber, 2 für den Verstärker
 - **Gewindeeinsätze M3** (Ø 4,0 mm Bohrung, ca. 5,7 mm lang): 12 Stück
   - 6 in die Säulen für die Rückwand
   - 4 in die Lautsprecher-Dome
@@ -63,8 +65,8 @@
 3. **Kabel:** Das Lautsprecherkabel durch das Loch in der Trennwand führen und das Loch mit Heißkleber abdichten. Die Kammer locker mit Dämmwolle füllen.
 4. **Kopfhörerbuchse:** Den Halter über Kabel und Buchsenkörper schieben, die Buchse von innen mit dem Flansch in die flache Mulde um das runde Loch legen (runde Front zeigt nach außen) und den Halter mit 2 × M3×12 auf die beiden Dome schrauben. Der Rand des Halters drückt den Flansch an die Wand.
 5. **Display:** Das Modul mit den Pins nach rechts (von vorn gesehen) auf die 4 Dome legen und mit 4 Blechschrauben festschrauben. Das Fenster sitzt genau über der Leuchtfläche laut Datenblatt.
-6. **Verstärker:** Den MAX98357A mit 2 × M2,5×5 auf die zwei Dome an der Trennwand schrauben (Lochabstand 13,2 mm wie im Original-Chapter), Lautsprecherkabel kommt direkt daneben durch die Trennwand.
-7. **Drehgeber:** Wie beim Original-Chapter: jeden KY-040 mit 2 × M2,5×5 von unten an die zwei Dome neben seinem Loch schrauben (Achse nach oben durch das Loch), dann die Knöpfe aufstecken. Sie sitzen in einer flachen Mulde im Deckel.
+6. **Verstärker:** Den MAX98357A mit 2 × M2,5×5 auf die zwei Dome an der Trennwand schrauben (Lochabstand 13,2 mm wie im Originalgehäuse), Lautsprecherkabel kommt direkt daneben durch die Trennwand.
+7. **Drehgeber:** Wie beim Originalgehäuse: jeden KY-040 mit 2 × M2,5×5 von unten an die zwei Dome neben seinem Loch schrauben (Achse nach oben durch das Loch), dann die Knöpfe aufstecken. Sie sitzen in einer flachen Mulde im Deckel.
 8. **Rückwand bestücken:**
    - Den Pi/PiSugar-Stapel mit dem Akku nach unten zwischen die 4 Eckführungen legen – die Seite mit HDMI- und Klinkenbuchse nach oben und die Klinkenbuchse nach links (zur Trennwand), damit der Stecker nicht an die Kopfhörerbuchse stößt.
    - Mit 2 Klett-Kabelbindern durch die Ösen festzurren. Alle Kanten bleiben frei.

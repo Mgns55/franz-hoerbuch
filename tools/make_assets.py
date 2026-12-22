@@ -18,6 +18,7 @@ Made here:
                                 standby.webp, splash-<w>x<h>.png              web
   abs_kids_player/assets/oled/franz-<mood>.png, logo.png, splash-*.bin                OLED
   abs_kids_player/assets/icon-*.png, apple-touch-icon.png, favicon-64.png              app icons
+  docs/assets/franz/logo.png, logo-dark.png, <mood>.png, social-preview.png           README and guides
 """
 
 from __future__ import annotations
@@ -126,6 +127,44 @@ def build_splash() -> None:
         display.image.save(ASSETS / "oled" / f"splash-{name}.png")
 
 
+DOCS = ROOT / "docs" / "assets" / "franz"
+CREAM = (252, 247, 241)
+AUBERGINE = (65, 13, 80)
+
+
+def build_docs() -> None:
+    """Logo (light and dark mode), the 12 moods and the GitHub social preview for the README and guides."""
+    from PIL import ImageFont
+
+    DOCS.mkdir(parents=True, exist_ok=True)
+    logo = franz_art.logo(DESIGN / "franz-splash.png")
+    height = 264
+    big = logo.resize((round(logo.width * height / logo.height), height), Image.LANCZOS)
+    save_web(big, DOCS / "logo.png")
+    save_web(franz_art.dark_variant(logo).resize(big.size, Image.LANCZOS), DOCS / "logo-dark.png")
+    moods = franz_art.moods(DESIGN / "franz-stimmungen.png")
+    for name, picture in moods.items():
+        save_web(picture, DOCS / f"{name}.png")
+
+    # 1280 x 640, what GitHub shows when the repository link is shared
+    card = Image.new("RGBA", (1280, 640), CREAM + (255,))
+    width = 760
+    hero = logo.resize((width, round(logo.height * width / logo.width)), Image.LANCZOS)
+    card.alpha_composite(hero, ((1280 - width) // 2, 120))
+    font = ImageFont.truetype(str(ASSETS / "fonts" / "Andika-Bold.ttf"), 40)
+    line = "Der Hörbuch-Player für Kinder · Audiobookshelf"
+    draw = ImageDraw.Draw(card)
+    draw.text((640, 120 + hero.height + 52), line, font=font, fill=AUBERGINE, anchor="mm")
+    row = ["play", "listen", "excited", "sleep", "surprised"]
+    size = 120
+    gap = 36
+    left = (1280 - len(row) * size - (len(row) - 1) * gap) // 2
+    for index, name in enumerate(row):
+        face = moods[name].resize((size, round(moods[name].height * size / moods[name].width)), Image.LANCZOS)
+        card.alpha_composite(face, (left + index * (size + gap), 640 - face.height - 40))
+    card.convert("RGB").save(DOCS / "social-preview.png", optimize=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--fonts", type=Path, help="folder with the source fonts (skip to keep the shipped ones)")
@@ -136,7 +175,8 @@ def main() -> None:
     build_icons()
     build_web_extras()
     build_splash()
-    print("assets written to", ASSETS)
+    build_docs()
+    print("assets written to", ASSETS, "and", DOCS)
 
 
 if __name__ == "__main__":

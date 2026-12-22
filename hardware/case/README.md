@@ -1,6 +1,11 @@
-# Chapter Case
+<img src="../../docs/assets/franz/excited.png" alt="Franz excited about the case" width="96" align="right">
 
-Printable STL files for the Chapter Player enclosure.
+# Franz Case
+
+Printable STL files for the Franz enclosure. This is the original case Franz grew out of (made for the Raspberry Pi Zero 2 W); the file names still carry the original `chapter-case` prefix.
+
+- **Franz** (Raspberry Pi 3 A+): use the [Pi 3 A+ back part](pi3a/) with the front cover and knobs below.
+- **Franz Pro** (3.12 inch display, battery, bigger speaker): has its own case, [variant "Radio"](pro/).
 
 ## Files
 
@@ -17,7 +22,7 @@ Printable STL files for the Chapter Player enclosure.
 
 ![Top of case with Select and Volume labels](case-top-select-volume-reference.png)
 
-Use this CAD view as the reference for the top of the finished case. The left opening is labeled `SELECT` and the right opening is labeled `VOLUME`, matching the control names used throughout the Chapter documentation.
+Use this CAD view as the reference for the top of the finished case. The left opening is labeled `SELECT` and the right opening is labeled `VOLUME`, matching the control names of the original build (Franz calls them Menu and Volume; the [Pi 3 A+ back part](pi3a/) is engraved in German).
 
 ![Front cover back side OLED layout](case-front-cover-backside-oled-layout.jpg)
 

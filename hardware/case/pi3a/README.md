@@ -1,4 +1,8 @@
-# Rückteil für den Raspberry Pi 3 Model A+
+<img src="../../../docs/assets/franz/play.png" alt="Franz spielt" width="96" align="right">
+
+# Franz – Rückteil für den Raspberry Pi 3 Model A+
+
+Mit diesem Rückteil wird aus dem Originalgehäuse das Gehäuse für **Franz**.
 
 `../stl/chapter-case-back-v5-pi3a.stl` ersetzt das Rückteil `chapter-case-back-v5.stl`.
 Frontdeckel und Knöpfe bleiben unverändert.

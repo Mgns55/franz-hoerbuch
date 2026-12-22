@@ -1,473 +1,214 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chapter Player Quick Start</title>
+  <title>Franz – Schnellstart</title>
   <style>
-    @page {
-      size: letter;
-      margin: 0;
-    }
+    @font-face { font-family: "Andika"; font-weight: 400; src: url("../abs_kids_player/assets/fonts/Andika-Regular.ttf"); }
+    @font-face { font-family: "Andika"; font-weight: 700; src: url("../abs_kids_player/assets/fonts/Andika-Bold.ttf"); }
+    @page { size: A4; margin: 0; }
 
     :root {
-      --ink: #181512;
-      --muted: #62584d;
-      --line: #d8d0c3;
-      --paper: #fffaf2;
-      --panel: #ffffff;
-      --accent: #b46a2b;
-      --accent-dark: #7b431f;
-      --blue: #316a8d;
-      --green: #4f7b46;
-      --shadow: 0 18px 36px rgba(42, 32, 22, 0.14);
+      --cream: #fcf7f1;
+      --ink: #410d50;
+      --muted: #7a5a86;
+      --flieder: #e9ddf7;
+      --lila: #b78ae0;
+      --night: #2b1734;
+      --yellow: #f7c928;
+      --line: #eadfef;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
-    html,
-    body {
+    html, body {
       margin: 0;
-      min-height: 100%;
       color: var(--ink);
-      background: #d8d2c5;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #e7dff0;
+      font-family: "Andika", ui-sans-serif, system-ui, sans-serif;
     }
 
-    body {
-      display: grid;
-      place-items: center;
-      padding: 0;
-    }
+    body { display: grid; place-items: center; }
 
     .sheet {
-      width: 8.5in;
-      height: 11in;
+      width: 210mm;
+      height: 297mm;
       overflow: hidden;
-      background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0)),
-        var(--paper);
-      border: 1px solid rgba(80, 61, 40, 0.16);
-      box-shadow: var(--shadow);
-      padding: 0.48in;
+      background: var(--cream);
+      padding: 11mm 13mm 9mm;
       display: grid;
-      grid-template-rows: auto 4.55in auto auto;
-      gap: 0.22in;
+      grid-template-rows: auto auto auto auto 1fr;
+      gap: 4.2mm;
     }
 
-    header {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      align-items: end;
-      gap: 0.2in;
-      border-bottom: 2px solid var(--line);
-      padding-bottom: 0.18in;
+    header { display: flex; align-items: center; gap: 6mm; }
+    header .logo { width: 58mm; display: block; }
+    header .titles { flex: 1; border-left: 0.6mm solid var(--line); padding-left: 6mm; }
+    h1 { margin: 0; font-size: 26pt; line-height: 1; }
+    header p { margin: 1.5mm 0 0; font-size: 12.5pt; color: var(--muted); }
+    .keep {
+      width: 30mm; height: 30mm; border-radius: 50%;
+      background: var(--yellow); color: var(--ink);
+      display: grid; place-items: center; text-align: center;
+      font-weight: 700; font-size: 11pt; line-height: 1.15;
+      transform: rotate(-8deg);
+      box-shadow: 0 2mm 5mm rgba(65, 13, 80, 0.15);
     }
 
-    h1 {
-      margin: 0;
-      font-size: 42px;
-      line-height: 0.92;
-      letter-spacing: 0;
-    }
-
-    .tagline {
-      margin: 8px 0 0;
-      color: var(--muted);
-      font-size: 16px;
-      font-weight: 650;
-    }
-
-    .badge {
-      width: 1.28in;
-      height: 1.28in;
-      border-radius: 50%;
-      background: var(--ink);
+    .hero {
+      position: relative;
+      background: radial-gradient(120% 140% at 85% 20%, #4a2458 0%, var(--night) 60%);
+      border-radius: 7mm;
+      padding: 7mm 10mm;
       color: #fff;
       display: grid;
-      place-items: center;
-      text-align: center;
-      font-size: 13px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-
-    .hero-stage {
-      position: relative;
-      overflow: hidden;
-      border-radius: 8px;
-      background:
-        linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)),
-        #d8ccb9;
-      border: 1px solid rgba(80, 61, 40, 0.24);
-      display: grid;
-      place-items: center;
-    }
-
-    .device-wrap {
-      position: relative;
-      width: 91%;
-      max-width: 7.1in;
-      display: grid;
-      place-items: center;
-      animation: device-float 6.5s ease-in-out infinite;
-    }
-
-    .device-art {
-      width: 100%;
-      height: auto;
-      display: block;
-      filter: drop-shadow(0 22px 26px rgba(72, 50, 31, 0.18));
-    }
-
-    .device-screen-overlay {
-      position: absolute;
-      left: 20.3%;
-      top: 41.6%;
-      width: 30.1%;
-      height: 11.1%;
-      border-radius: 14px;
-      background: #050607;
-      color: #e7fbff;
-      display: none;
-      align-content: center;
-      gap: 6px;
-      padding: 0.08in 0.12in;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      box-shadow: inset 0 0 16px rgba(111, 231, 255, 0.2), 0 0 18px rgba(49, 106, 141, 0.35);
-      transform: perspective(7in) rotateX(1deg) rotateY(-12deg) rotateZ(-4deg) skewX(-2.5deg);
-      transform-origin: center;
-      animation: screen-flicker 2.2s ease-in-out infinite;
-    }
-
-    .device-screen-overlay span {
-      display: block;
-      line-height: 1;
-      letter-spacing: 0;
-      white-space: nowrap;
-      text-shadow: 0 0 8px rgba(164, 241, 255, 0.85);
-    }
-
-    .device-screen-overlay .screen-line-top {
-      font-size: 9.4px;
-      font-weight: 850;
-    }
-
-    .device-screen-overlay .screen-line-bottom {
-      font-size: 8.4px;
-      font-weight: 750;
-    }
-
-    .setup-card {
-      position: absolute;
-      right: 0.34in;
-      bottom: 0.28in;
-      width: 2.46in;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.92);
-      border: 1px solid var(--line);
-      padding: 0.14in 0.16in;
-      box-shadow: 0 10px 22px rgba(42, 32, 22, 0.12);
-      animation: card-pop 4s ease-in-out infinite;
-    }
-
-    .setup-card strong {
-      display: block;
-      font-size: 15px;
-      line-height: 1.1;
-    }
-
-    .setup-card code {
-      display: block;
-      margin-top: 5px;
-      font-size: 14px;
-    }
-
-    .setup-card span {
-      display: block;
-      margin-top: 4px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .wifi-burst {
-      position: absolute;
-      right: 0.34in;
-      top: 0.28in;
-      width: 1.4in;
-      height: 1.4in;
-      color: var(--blue);
-    }
-
-    .wifi-burst span {
-      position: absolute;
-      inset: 0;
-      border: 4px solid currentColor;
-      border-left-color: transparent;
-      border-bottom-color: transparent;
-      border-radius: 50%;
-      opacity: 0;
-      transform: rotate(-45deg) scale(0.55);
-      animation: wifi 2.4s ease-out infinite;
-    }
-
-    .wifi-burst span:nth-child(2) {
-      animation-delay: 0.38s;
-    }
-
-    .wifi-burst span:nth-child(3) {
-      animation-delay: 0.76s;
-    }
-
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.14in;
-    }
-
-    .step {
-      min-height: 1.3in;
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 0.16in;
-      position: relative;
-    }
-
-    .step::before {
-      content: attr(data-step);
-      position: absolute;
-      right: 0.12in;
-      top: -0.18in;
-      width: 0.38in;
-      height: 0.38in;
-      border-radius: 50%;
-      background: var(--accent);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 850;
-      font-size: 18px;
-      box-shadow: 0 5px 14px rgba(180, 106, 43, 0.28);
-    }
-
-    .step h2 {
-      margin: 0 0 0.08in;
-      font-size: 18px;
-      line-height: 1.1;
-      letter-spacing: 0;
-    }
-
-    .step p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 13.5px;
-      line-height: 1.28;
-    }
-
-    code {
-      color: var(--accent-dark);
-      font-weight: 800;
-      font-family: inherit;
-    }
-
-    .controls {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.18in;
-      align-items: stretch;
-    }
-
-    .control-card {
-      border-radius: 8px;
-      border: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.78);
-      padding: 0.16in 0.18in;
-      display: grid;
-      grid-template-columns: 0.82in 1fr;
-      gap: 0.14in;
+      grid-template-columns: 1fr 52mm;
+      gap: 6mm;
       align-items: center;
     }
+    .screen {
+      background: #000; border-radius: 3mm; padding: 3mm;
+      box-shadow: inset 0 0 0 0.8mm #120a16, 0 2mm 6mm rgba(0, 0, 0, 0.35);
+    }
+    .screen img { display: block; width: 100%; image-rendering: pixelated; }
+    .hero-text { margin: 4mm 0 0; font-size: 11.5pt; color: var(--flieder); line-height: 1.35; }
+    .hero-text b { color: var(--yellow); }
+    .mascot { position: relative; text-align: center; }
+    .mascot img { width: 40mm; display: block; margin: 9mm auto 0; }
+    .bubble {
+      position: absolute; top: -4mm; left: -2mm; right: -2mm;
+      background: #fff; color: var(--ink); border-radius: 5mm;
+      padding: 2.5mm 3mm; font-weight: 700; font-size: 11pt; text-align: center;
+    }
+    .bubble::after {
+      content: ""; position: absolute; bottom: -2.4mm; left: 50%; margin-left: -2.5mm;
+      border: 2.5mm solid transparent; border-top-color: #fff; border-bottom: 0;
+    }
 
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; }
+    .step {
+      position: relative; background: #fff; border: 0.4mm solid var(--line); border-radius: 5mm;
+      padding: 4.5mm 4mm 4mm; min-height: 50mm;
+    }
+    .step .face { width: 19mm; display: block; margin: 0 0 2mm -1mm; }
+    .num {
+      position: absolute; top: -3.5mm; right: 4mm; width: 9mm; height: 9mm; border-radius: 50%;
+      background: var(--ink); color: var(--yellow); display: grid; place-items: center;
+      font-weight: 700; font-size: 13pt;
+    }
+    h2 { margin: 0 0 1.5mm; font-size: 13pt; line-height: 1.15; }
+    .step p, .knob p { margin: 0; font-size: 10.5pt; line-height: 1.35; color: #5b3a66; }
+    code { font-family: "Andika", sans-serif; font-weight: 700; color: var(--ink); background: var(--flieder); border-radius: 1.5mm; padding: 0 1.2mm; }
+
+    .knobs { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
     .knob {
-      width: 0.72in;
-      height: 0.72in;
-      border-radius: 50%;
-      background:
-        repeating-conic-gradient(from 0deg, #ad7b52 0 8deg, #d2a57e 8deg 14deg),
-        #bc865d;
-      border: 3px solid #8a603d;
-      box-shadow: inset 0 0 0 10px rgba(255, 255, 255, 0.18);
-      animation: knob-turn 2.6s ease-in-out infinite;
+      background: #fff; border: 0.4mm solid var(--line); border-radius: 5mm; padding: 4mm 5mm;
+      display: grid; grid-template-columns: 22mm 1fr; gap: 4mm; align-items: center;
     }
-
-    .control-card:nth-child(2) .knob {
-      animation-delay: 0.5s;
+    .dial {
+      width: 20mm; height: 20mm; border-radius: 50%;
+      background: repeating-conic-gradient(from 0deg, #d9c7ea 0 7deg, #c4a9dd 7deg 14deg);
+      box-shadow: inset 0 0 0 1.4mm #fff, 0 0 0 0.6mm var(--lila);
+      display: grid; place-items: center; color: var(--ink); font-weight: 700; font-size: 9pt;
     }
-
-    .control-card h2 {
-      margin: 0 0 0.05in;
-      font-size: 18px;
-      line-height: 1;
-    }
-
-    .control-card p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 13.5px;
-      line-height: 1.25;
-    }
+    .knob ul { margin: 1mm 0 0; padding: 0; list-style: none; font-size: 10.5pt; line-height: 1.45; color: #5b3a66; }
+    .knob li b { color: var(--ink); }
 
     footer {
-      border-top: 2px solid var(--line);
-      padding-top: 0.14in;
-      display: flex;
-      justify-content: space-between;
-      gap: 0.2in;
-      color: var(--muted);
-      font-size: 12.5px;
-      line-height: 1.3;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; align-self: end;
+      border-top: 0.6mm solid var(--line); padding-top: 3.5mm; font-size: 10.5pt; line-height: 1.4; color: #5b3a66;
     }
-
-    footer strong {
-      color: var(--ink);
-    }
-
-    @keyframes device-float {
-      0%, 100% { transform: translateY(0) rotate(-1deg); }
-      50% { transform: translateY(-8px) rotate(1deg); }
-    }
-
-    @keyframes card-pop {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-5px); }
-    }
-
-    @keyframes pulse-screen {
-      0%, 100% { opacity: 0.55; }
-      50% { opacity: 1; }
-    }
-
-    @keyframes screen-flicker {
-      0%, 100% { filter: brightness(0.96); }
-      50% { filter: brightness(1.12); }
-    }
-
-    @keyframes wifi {
-      0% { opacity: 0; transform: rotate(-45deg) scale(0.35); }
-      25% { opacity: 0.9; }
-      100% { opacity: 0; transform: rotate(-45deg) scale(1); }
-    }
-
-    @keyframes knob-turn {
-      0%, 100% { transform: rotate(-10deg); }
-      45% { transform: rotate(24deg); }
-      70% { transform: rotate(-18deg); }
-    }
-
-    @media screen and (max-width: 900px) {
-      body {
-        padding: 12px;
-        align-items: start;
-      }
-
-      .sheet {
-        transform: scale(calc((100vw - 24px) / 816));
-        transform-origin: top center;
-        margin-bottom: calc(11in * -0.15);
-      }
-    }
-
-    @media print {
-      html,
-      body {
-        background: #fff;
-        padding: 0;
-      }
-
-      .sheet {
-        border: 0;
-        box-shadow: none;
-      }
-
-      .device-wrap,
-      .setup-card,
-      .device-screen-overlay,
-      .wifi-burst span,
-      .knob {
-        animation: none;
-      }
-    }
+    footer .tip { display: grid; grid-template-columns: 16mm 1fr; gap: 3mm; align-items: center; }
+    footer img { width: 16mm; display: block; }
+    footer b { color: var(--ink); }
+    .made { grid-column: 1 / -1; text-align: center; font-size: 9pt; color: var(--muted); margin-top: 1mm; }
   </style>
 </head>
 <body>
-  <main class="sheet" aria-label="Chapter Player quick start">
+  <main class="sheet" aria-label="Franz Schnellstart">
     <header>
-      <div>
-        <h1>Chapter<br>Quick Start</h1>
-        <p class="tagline">First boot setup for your audiobook player</p>
+      <img class="logo" src="assets/franz/logo.png" alt="Franz">
+      <div class="titles">
+        <h1>Schnellstart</h1>
+        <p>Franz zum ersten Mal einrichten</p>
       </div>
-      <div class="badge">Keep This Card</div>
+      <div class="keep">Karte<br>aufheben!</div>
     </header>
 
-    <section class="hero-stage" aria-label="Chapter Player setup overview">
-      <div class="device-wrap" aria-hidden="true">
-        <img class="device-art" src="assets/chapter-device-illustrated.png" alt="">
-        <div class="device-screen-overlay">
-          <span class="screen-line-top">Connect to Chapter-Setup</span>
-          <span class="screen-line-bottom">Browse to http://10.42.0.1</span>
-        </div>
+    <section class="hero" aria-label="So sieht das Display beim ersten Start aus">
+      <div>
+        <div class="screen"><img src="assets/franz/oled-setup.png" alt="Display: Verbinde mit Chapter-Setup, öffne http://10.42.0.1"></div>
+        <p class="hero-text">Beim ersten Start kennt Franz dein WLAN noch nicht. Dann öffnet er ein eigenes, offenes WLAN namens <b>Chapter-Setup</b> und zeigt die Adresse, unter der du ihn einrichtest.</p>
       </div>
-      <div class="wifi-burst" aria-hidden="true"><span></span><span></span><span></span></div>
-      <div class="setup-card" aria-hidden="true">
-        <strong>Join Setup Wi-Fi</strong>
-        <code>Chapter-Setup</code>
-        <span>Then open the address on the screen.</span>
+      <div class="mascot">
+        <div class="bubble">Hallo, ich bin Franz!</div>
+        <img src="assets/franz/excited.png" alt="">
       </div>
     </section>
 
-    <section class="steps" aria-label="First boot steps">
-      <article class="step" data-step="1">
-        <h2>Join Setup Wi-Fi</h2>
-        <p>On your phone or computer, connect to <code>Chapter-Setup</code>.</p>
+    <section class="steps" aria-label="Vier Schritte">
+      <article class="step">
+        <span class="num">1</span>
+        <img class="face" src="assets/franz/ask.png" alt="">
+        <h2>WLAN wählen</h2>
+        <p>Am Handy oder Computer mit <code>Chapter-Setup</code> verbinden. Ein Passwort braucht es nicht.</p>
       </article>
-      <article class="step" data-step="2">
-        <h2>Open The Address</h2>
-        <p>In a browser, enter the address shown on the player screen.</p>
+      <article class="step">
+        <span class="num">2</span>
+        <img class="face" src="assets/franz/listen.png" alt="">
+        <h2>Adresse öffnen</h2>
+        <p>Im Browser die Adresse vom Display eingeben, meistens <code>10.42.0.1</code>.</p>
       </article>
-      <article class="step" data-step="3">
-        <h2>Add Home Wi-Fi</h2>
-        <p>Enter your Wi-Fi name and password, then submit.</p>
+      <article class="step">
+        <span class="num">3</span>
+        <img class="face" src="assets/franz/wait.png" alt="">
+        <h2>Heim-WLAN eintragen</h2>
+        <p>Name und Passwort deines WLANs eingeben und kurz warten, bis Franz umzieht.</p>
       </article>
-      <article class="step" data-step="4">
-        <h2>Add Audiobookshelf</h2>
-        <p>Enter the server address and player account login.</p>
+      <article class="step">
+        <span class="num">4</span>
+        <img class="face" src="assets/franz/play.png" alt="">
+        <h2>Bücher holen</h2>
+        <p>Unter <code>franz.local</code> bei Audiobookshelf anmelden. Dann zeigt Franz deine Bücher.</p>
       </article>
     </section>
 
-    <section class="controls" aria-label="Knob controls">
-      <article class="control-card">
-        <div class="knob" aria-hidden="true"></div>
+    <section class="knobs" aria-label="Die zwei Knöpfe">
+      <article class="knob">
+        <div class="dial">Menü</div>
         <div>
-          <h2>Select Knob</h2>
-          <p>Turn to move. Click to choose. Hold 3 seconds for Bluetooth.</p>
+          <h2>Menü-Knopf (links)</h2>
+          <ul>
+            <li><b>Drehen:</b> Bücher und Menüs blättern</li>
+            <li><b>Drücken:</b> auswählen, Start und Pause</li>
+            <li><b>3 Sek. halten:</b> Schnellmenü, „Wer hört?“</li>
+          </ul>
         </div>
       </article>
-      <article class="control-card">
-        <div class="knob" aria-hidden="true"></div>
+      <article class="knob">
+        <div class="dial">Laut</div>
         <div>
-          <h2>Volume Knob</h2>
-          <p>Turn for volume. Click to mute. Hold 10 seconds for setup address.</p>
+          <h2>Lautstärke-Knopf (rechts)</h2>
+          <ul>
+            <li><b>Drehen:</b> lauter und leiser</li>
+            <li><b>Drücken:</b> stumm und wieder laut</li>
+            <li><b>10 Sek. halten:</b> Adresse anzeigen</li>
+          </ul>
         </div>
       </article>
     </section>
 
     <footer>
-      <div><strong>Tip:</strong> If setup is needed later, hold the Volume knob for 10 seconds.</div>
-      <div>After setup, the player shows your library or playback screen.</div>
+      <div class="tip">
+        <img src="assets/franz/confused.png" alt="">
+        <p><b>Adresse vergessen?</b> Den Lautstärke-Knopf 10 Sekunden halten. Findet Franz kein WLAN mehr, öffnet er wieder <b>Chapter-Setup</b>.</p>
+      </div>
+      <div class="tip">
+        <img src="assets/franz/sleep.png" alt="">
+        <p><b>Für die Eltern:</b> Die Web-App unter <b>franz.local</b> lässt sich übers Teilen-Menü aufs Handy legen. Dort gibt es Nacht-Timer, Hörzeit und alle Einstellungen.</p>
+      </div>
+      <p class="made">Franz – Made with 🤍 in Wuppertal</p>
     </footer>
   </main>
 </body>

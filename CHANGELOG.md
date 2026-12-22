@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Chapter Player for Audiobookshelf are documented here.
+Older changes of Franz, back when the project was still called Chapter Player for Audiobookshelf. Newer versions are listed in the [README](README.md) and in the [releases](https://github.com/Mgns55/franz-hoerbuch/releases).
 
 ## Unreleased
 

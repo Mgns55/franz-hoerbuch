@@ -1,3 +1,5 @@
+<img src="docs/assets/franz/surprised.png" alt="Franz is surprised" width="96" align="right">
+
 # Security Policy
 
 ## Supported Versions
@@ -6,14 +8,14 @@ Security fixes are made for the latest tagged release. Update to the release sho
 
 ## Trusted Network Design
 
-Chapter Player is a local appliance. Its administration page intentionally has no account or password and is designed only for a trusted private home network.
+Franz is a local appliance. Its administration page (the web app) intentionally has no account or password and is designed only for a trusted private home network.
 
 Anyone who can reach the administration page can control playback, change player settings, replace the Audiobookshelf login, change or forget Wi-Fi, reboot the player, or restore it to default settings. The setup service also performs privileged system operations so it can manage networking and reboot the appliance.
 
 - Do not expose ports `80` or `47831` to the internet.
 - Do not configure router port forwarding for the player.
 - Keep the player off public, guest, or otherwise untrusted networks.
-- Complete first-time setup in a controlled location. The temporary `Chapter-Setup` network is intentionally open.
+- Complete first-time setup in a controlled location. The temporary `Chapter-Setup` network (its technical name from before Franz) is intentionally open.
 - Use a dedicated Audiobookshelf account limited to the libraries and content intended for the player.
 
 The administration page uses CSRF tokens to stop unrelated websites from submitting commands through a parent's browser. CSRF protection is not authentication and does not prevent another person already on the same network from opening the page directly.
