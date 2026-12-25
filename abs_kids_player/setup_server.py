@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
-from . import i18n
+from . import i18n, problems
 from . import web_ui
 from . import __version__
 from .audio_cache import AudioCache, cache_dir as audio_cache_dir
@@ -162,6 +162,7 @@ PAGE = """<!doctype html>
   </header>
   <main class="app-main">
     {message}
+    <div class="problems" data-problems aria-live="polite">{problems}</div>
     <section class="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" data-tab-panel="overview">
       {status_panel}
     </section>
@@ -311,6 +312,9 @@ class SetupHandler(BaseHTTPRequestHandler):
             return
         if path == "/player/status":
             self.send_player_status_json()
+            return
+        if path == "/problems":
+            self.send_bytes(problems.render_problems().encode("utf-8"), "text/html; charset=utf-8")
             return
         if path == "/system/update/status":
             self.send_system_update_status_json()
@@ -831,6 +835,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             wifi_card=render_wifi_card(wifi, csrf_token),
             system_card=render_system_card(csrf_token, config),
             message=message_html,
+            problems=problems.render_problems(),
             csrf_token=html.escape(csrf_token, quote=True),
             csrf_input=csrf_input,
         )

@@ -83,6 +83,7 @@ from abs_kids_player.rotary_ui import (
     HomeFrame,
     PlayingFrame,
     ResumeChoiceFrame,
+    ProblemFrame,
     ScreenSaverFrame,
     SplashFrame,
     TwoLineFrame,
@@ -438,8 +439,8 @@ class OledServiceTest(unittest.TestCase):
         )
 
         self.assertIsNone(result.books)
-        self.assertIsInstance(result.error_frame, TwoLineFrame)
-        self.assertEqual(result.error_frame.top, "Books unavailable")
+        self.assertIsInstance(result.error_frame, ProblemFrame)
+        self.assertIn(result.error_frame.code, ("server", "login", "no_books"))
 
     def test_start_book_load_worker_queues_book_result(self) -> None:
         results: queue.SimpleQueue[BookLoadResult] = queue.SimpleQueue()
@@ -474,8 +475,9 @@ class OledServiceTest(unittest.TestCase):
         frame = poll_playback_safely(FakePollingErrorPlayback())
 
         self.assertIsInstance(frame, TwoLineFrame)
-        self.assertEqual(frame.top, "Playback stopped")
-        self.assertEqual(frame.bottom, "Check audio")
+        self.assertIsInstance(frame, ProblemFrame)
+        self.assertEqual(frame.code, "playback")
+        self.assertTrue(frame.bottom.endswith(".local"))
 
     def test_web_status_for_playback_reports_active_session(self) -> None:
         playback = FakePlayback(make_playback_session())

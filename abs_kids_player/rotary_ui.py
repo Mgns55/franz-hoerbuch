@@ -76,6 +76,15 @@ class TwoLineFrame:
 
 
 @dataclass(frozen=True)
+class ProblemFrame(TwoLineFrame):
+    """Something is wrong: a friendly line, and where grown-ups find the details."""
+
+    top: str = ""
+    bottom: str = ""                 # address of the web page
+    code: str = "internal"
+
+
+@dataclass(frozen=True)
 class HomeFrame:
     title: str
     author: str

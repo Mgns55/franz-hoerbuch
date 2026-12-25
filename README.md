@@ -73,7 +73,7 @@ Wer einen Knopf sehr lange gedrückt hält, erlebt Franz übrigens von einer gan
 3. Installieren und neu starten:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.7/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.8/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
@@ -166,6 +166,7 @@ Unter *Verbindung → Smart Home* trägst du deinen MQTT-Broker ein. Franz ersch
 
 <img src="docs/assets/franz/confused.png" alt="Franz ist verwirrt" width="110" align="right">
 
+- **Franz schaut traurig oder verwirrt?** Auf `franz.local` steht unter *Jetzt*, was los ist und was hilft.
 - **Franz findet das WLAN nicht mehr?** Er öffnet dann wieder sein Einrichtungs-WLAN `Chapter-Setup`.
 - **Adresse vergessen?** Den Lautstärke-Knopf 10 Sekunden halten.
 - **„Keine Bücher“?** Prüfen, ob der Audiobookshelf-Benutzer die Bibliothek sehen darf.
@@ -180,6 +181,7 @@ Die Web-App hat absichtlich kein Passwort und gehört nur ins eigene Heimnetz. W
 <details>
 <summary><b>Was bisher dazukam</b></summary>
 
+- **0.5.8**: Klemmt etwas, sagt Franz es kindgerecht auf dem Display; die Web-App erklärt den Fehler und was hilft.
 - **0.5.7**: Franz hört im Ruhebild sichtbar mit (singt, staunt, zwinkert, gähnt); eine beschädigte Startdatei (`config.txt`) repariert sich beim Einschalten selbst.
 - **0.5.6**: Deutsch oder Englisch, umschaltbar in den Optionen.
 - **0.5.5**: A–Z-Leiste beim schnellen Drehen, Cover und Titel bleiben frei.
@@ -227,7 +229,7 @@ The interface is German by default. Switch to English in the web app under *Opti
 Install on Raspberry Pi OS Lite (user `chapter`, hostname `franz`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.7/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.8/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 

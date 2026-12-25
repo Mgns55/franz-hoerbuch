@@ -110,6 +110,7 @@ DISPLAY = {
     "No books": "Keine Bücher",
     "Check connection": "Verbindung prüfen",
     "Check library": "Bibliothek prüfen",
+    "Look at": "Schau auf",
     "Books unavailable": "Bücher nicht verfügbar",
     "Check setup": "Einrichtung prüfen",
     "Grabbing that book": "Ich hole das Buch",

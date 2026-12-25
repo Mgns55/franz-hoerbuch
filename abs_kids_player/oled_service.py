@@ -18,7 +18,7 @@ from typing import Any, Callable
 from .api import AudiobookshelfClient, AudiobookshelfError, client_from_config
 from .audio_cache import AudioCache, OfflineProgressClient, shared_cache
 from .oled_art import CoverCache
-from . import franz_motion
+from . import franz_motion, problems
 from .appliance_io import (
     SCREEN_SAVER_DRIFT_FRAMES,
     AmpShutdownPin,
@@ -90,6 +90,7 @@ from .rotary_ui import (
     DisplayFrame,
     HomeFrame,
     MenuCommand,
+    ProblemFrame,
     ScreenSaverFrame,
     SplashFrame,
     SpokenSelection,
@@ -116,6 +117,7 @@ from . import easter_eggs
 
 DEFAULT_REFRESH_SECONDS = 0.14
 ANIMATION_REFRESH_SECONDS = 1 / 30       # while something glides or fades (the A-Z bar)
+PROBLEM_SECONDS = 15.0                   # long enough to fetch a grown-up
 FRANZ_REFRESH_SECONDS = 1 / 12           # while Franz listens along next to the clock
 DEFAULT_STATUS_REFRESH_SECONDS = 5.0
 DEFAULT_SPLASH_SECONDS = 0.5
@@ -545,6 +547,16 @@ def book_menu_sort_key(
     return (title_sort_text(title), title.casefold(), book.author.casefold(), "")
 
 
+def problem_frame(code: str, detail: object = "") -> ProblemFrame:
+    """Tell the web page what is wrong and return the friendly picture for the display."""
+    problems.report(code, detail)
+    return ProblemFrame(problems.KINDS[code].en.headline, problems.web_address(), code=code)
+
+
+def playback_problem(error: BaseException) -> str:
+    return "sound" if problems.sound_card_missing() else problems.classify(error)
+
+
 def book_load_result(
     config: AppConfig,
     client_factory=AudiobookshelfClient,
@@ -557,7 +569,8 @@ def book_load_result(
         return BookLoadResult(books=load_library_books(config, client_factory))
     except AudiobookshelfError as error:
         print(f"Book refresh failed: {error}")
-        return BookLoadResult(error_frame=TwoLineFrame("Books unavailable", "Check setup"))
+        code = problems.classify(error)
+        return BookLoadResult(error_frame=problem_frame(code if code in problems.BOOK_CODES else "server", error))
 
 
 def start_book_load_worker(
@@ -574,10 +587,11 @@ def start_book_load_worker(
             if result.books is not None and cache_writer is not None:
                 cache_writer(config, result.books)
             results.put(result)
-        except Exception:
+        except Exception as error:
             print("Book refresh worker failed:")
             traceback.print_exc()
-            results.put(BookLoadResult(error_frame=TwoLineFrame("Books unavailable", "Check setup"), generation=generation))
+            frame = problem_frame("internal", f"{type(error).__name__}: {error}")
+            results.put(BookLoadResult(error_frame=frame, generation=generation))
 
     threading.Thread(target=run, daemon=True).start()
 
@@ -920,7 +934,7 @@ def poll_playback_safely(playback: GStreamerPlayback) -> DisplayFrame | None:
             # a stored copy that cannot be played is dropped and downloaded again later
             print(f"Removing the local copy of {session.title}")
             cache.forget_item(session.library_item_id)
-        return TwoLineFrame("Playback stopped", "Check audio")
+        return problem_frame(playback_problem(error), error)
     return None
 
 
@@ -1498,6 +1512,7 @@ def run_oled_service(
                     if playback_result.error_frame is not None:
                         overlay = playback_result.error_frame
                     elif playback_result.session is not None:
+                        problems.resolve(*problems.PLAY_CODES)
                         menu.set_session(playback_result.session, is_playing=playback.is_playing)
                         if save_playback_state(playback):
                             last_playback_state_save = now
@@ -1517,8 +1532,9 @@ def run_oled_service(
                         books_error_frame = (
                             None
                             if book_result.books
-                            else TwoLineFrame("No books", "Check library")
+                            else problem_frame("no_books")
                         )
+                        problems.resolve(*(problems.BOOK_CODES if book_result.books else ("server", "login")))
                     elif book_result.error_frame is not None and not menu.books:
                         books_error_frame = book_result.error_frame
                 while True:
@@ -1810,7 +1826,9 @@ def run_oled_service(
                 if overlay is not None:
                     overlay_frame = overlay
                     overlay_seconds = (
-                        60.0
+                        PROBLEM_SECONDS
+                        if isinstance(overlay, ProblemFrame)
+                        else 60.0
                         if overlay in (BOOK_LOADING_FRAME, BLUETOOTH_PAIRING_FRAME)
                         or is_bluetooth_pairing_overlay(overlay)
                         else DEFAULT_IP_OVERLAY_SECONDS
@@ -1927,7 +1945,7 @@ def run_oled_service(
                         playback_error_frame = poll_playback_safely(playback)
                         if playback_error_frame is not None:
                             overlay_frame = playback_error_frame
-                            overlay_until = now + DEFAULT_IP_OVERLAY_SECONDS
+                            overlay_until = now + PROBLEM_SECONDS
                             menu_changed = True
                             cached_home_frame = None
                             home_frame_loaded_at = now
@@ -2058,12 +2076,12 @@ def run_oled_service(
                 ):
                     wait_seconds = min(wait_seconds, FRANZ_REFRESH_SECONDS)
                 wait_for_input_or_timeout(shutdown, events, wait_seconds, now)
-            except Exception:
+            except Exception as error:
                 print("OLED service loop error:")
                 traceback.print_exc()
                 try:
                     screen_saver_visible = False
-                    display.show(TwoLineFrame("OLED error", "See log"))
+                    display.show(problem_frame("internal", f"{type(error).__name__}: {error}"))
                 except Exception:
                     print("OLED error frame could not be displayed:")
                 traceback.print_exc()
@@ -2332,7 +2350,7 @@ def handle_menu_command(
             return None
         except (AudiobookshelfError, PlaybackError) as error:
             print(f"Playback failed: {error}")
-            return TwoLineFrame("Could not play", "Check setup")
+            return problem_frame(playback_problem(error), error)
 
     if command.type == CommandType.PAUSE_PLAYBACK:
         if playback.is_playing:
@@ -2527,7 +2545,7 @@ def play_book_command_result(command: MenuCommand, playback: GStreamerPlayback) 
         return PlaybackCommandResult(session=session, client=client)
     except (AudiobookshelfError, PlaybackError, PodcastError) as error:
         print(f"Playback failed: {error}")
-        return PlaybackCommandResult(error_frame=TwoLineFrame("Could not play", "Check setup"))
+        return PlaybackCommandResult(error_frame=problem_frame(playback_problem(error), error))
 
 
 def should_return_to_active_session(command: MenuCommand, playback: GStreamerPlayback) -> bool:

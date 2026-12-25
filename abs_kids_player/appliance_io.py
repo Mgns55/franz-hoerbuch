@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from . import franz_motion, i18n
+from . import franz_motion, i18n, problems
 from . import oled_art as art
 from .ssd1322_sequence import SSD1322_INIT_SEQUENCE
 from .rotary_ui import (
@@ -24,6 +24,7 @@ from .rotary_ui import (
     SleepConfirmFrame,
     SplashFrame,
     StartupResumeFrame,
+    ProblemFrame,
     TwoLineFrame,
     VolumeFrame,
     WifiSetupFrame,
@@ -213,6 +214,8 @@ class Sh1122Display:
             self.draw_bluetooth_devices(frame)
         elif isinstance(frame, WifiSetupFrame):
             self.draw_wifi_setup(frame)
+        elif isinstance(frame, ProblemFrame):
+            self.draw_problem(frame)
         else:
             self.draw_two_line(frame)
         battery_message = isinstance(frame, TwoLineFrame) and TWO_LINE_MOODS.get(frame.top) == "battery"
@@ -572,6 +575,23 @@ class Sh1122Display:
         self.text(self.width / 2, 10, self.fitted(frame.top, art.font("bold", 14), 250), art.font("bold", 14), anchor="ma")
         self.text(self.width / 2, 38, self.fitted(frame.bottom, art.font("regular", 13), 250),
                   art.font("regular", 13), art.SECONDARY, "ma")
+
+    def draw_problem(self, frame: ProblemFrame) -> None:
+        """Franz's face, what is wrong in his words, and the web address for the details."""
+        self.paste(art.face(problems.KINDS.get(frame.code, problems.KINDS["internal"]).mood), 1, 1)
+        x, width = 75, self.width - 79
+        bold = art.font("bold", 15)
+        first, second = art.wrap_two(problems.text(frame.code).headline, bold, width)
+        self.draw.text((x, 1 if second else 8), first, font=bold, fill=art.PRIMARY)
+        if second:
+            self.draw.text((x, 18), second, font=bold, fill=art.PRIMARY)
+        hint, address_font = oled_safe_text("Look at"), art.font("bold", 13)
+        hint_font = art.font("regular", 13)
+        y = 40 if second else 36
+        self.draw.text((x, y), hint, font=hint_font, fill=art.SECONDARY)
+        address_x = x + art.text_width(hint, hint_font) + 5
+        self.draw.text((address_x, y), art.fit(frame.bottom, address_font, self.width - 4 - address_x),
+                       font=address_font, fill=art.PRIMARY)
 
     def draw_two_line(self, frame: TwoLineFrame) -> None:
         mood = TWO_LINE_MOODS.get(frame.top, "")

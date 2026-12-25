@@ -219,6 +219,24 @@ main.app-main {
   background: var(--purple-soft); color: var(--text);
   font-size: 15px;
 }
+/* ---------- problems: what is wrong and what helps ---------- */
+.problems:empty, body:not([data-tab="overview"]) .problems { display: none; }
+.problem .chev { color: var(--text-3); transition: transform .25s var(--ease); }
+.problem[open] .chev { transform: rotate(180deg); }
+.problems { display: grid; gap: 10px; margin-bottom: 14px; }
+.problem { background: var(--bg-elev); border-radius: var(--r-l); box-shadow: inset 0 0 0 2px var(--bad), var(--shadow-m); overflow: hidden; }
+.problem.mild { box-shadow: inset 0 0 0 1px var(--line), var(--shadow-m); }
+.problem summary { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; cursor: pointer; list-style: none; }
+.problem summary::-webkit-details-marker { display: none; }
+.problem summary img { width: 58px; height: auto; flex: none; }
+.problem-title { flex: 1; min-width: 0; }
+.problem-title strong { display: block; font-size: 16px; line-height: 1.3; }
+.problem-title small { font-size: 13px; color: var(--text-3); }
+.problem-body { padding: 0 16px 16px; font-size: 15px; line-height: 1.45; }
+.problem-body p { margin: 0; }
+.problem-body h4 { margin: 14px 0 4px; font-size: 13.5px; color: var(--text-3); font-weight: 600; }
+.problem-body ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.problem-body code { display: block; font-size: 12.5px; overflow-wrap: anywhere; background: var(--bg-sunken); border-radius: var(--r-s); padding: 8px 10px; user-select: all; -webkit-user-select: all; }
 .notice.error { background: var(--bad-soft); }
 .notice > div { flex: 1; overflow-wrap: anywhere; }
 .notice button { border: 0; background: none; padding: 2px; color: var(--text-3); }
@@ -1194,6 +1212,24 @@ SCRIPT = r"""
   if (initial) { try { applyPlayerStatus(JSON.parse(initial.textContent)); } catch (error) {} }
   activateTab(savedTab(), false);
   refreshSystemUpdateStatus();
+  var problemBox = document.querySelector("[data-problems]");
+  var problemHtml = null;
+  function refreshProblems() {
+    if (document.hidden || !problemBox) { return; }
+    fetch("/problems", {credentials: "same-origin", cache: "no-store"})
+      .then(function (response) { if (!response.ok) { throw new Error(); } return response.text(); })
+      .then(function (markup) {
+        if (markup === problemHtml) { return; }          /* keep what the reader has opened */
+        var first = problemHtml === null;
+        problemHtml = markup;
+        if (first && problemBox.childElementCount === (markup.match(/data-problem=/g) || []).length) { return; }
+        problemBox.innerHTML = markup;
+      })
+      .catch(function () {});
+  }
+  refreshProblems();
+  window.setInterval(refreshProblems, 20000);
+  document.addEventListener("visibilitychange", refreshProblems);
   startPlayerEventStream();
   refreshPlayerStatus();
   window.setInterval(renderLivePlayerTime, 1000);

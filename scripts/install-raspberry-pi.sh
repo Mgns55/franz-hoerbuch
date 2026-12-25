@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_URL="${CHAPTER_REPO_URL:-https://github.com/Mgns55/franz-hoerbuch.git}"
-RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.5.7}"
+RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.5.8}"
 INSTALL_USER="${CHAPTER_INSTALL_USER:-chapter}"
 INSTALL_DIR="${CHAPTER_INSTALL_DIR:-}"
 ASSUME_YES=0
