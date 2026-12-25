@@ -56,6 +56,8 @@ from .config import (
     valid_playback_speed,
     valid_screen_saver_dim_percent,
     valid_screen_saver_mode,
+    valid_deep_sleep_minutes,
+    DEEP_SLEEP_MINUTES,
     valid_screen_saver_word,
     default_screen_saver_word,
     valid_sleep_timer_minutes,
@@ -434,6 +436,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             "/settings/display-brightness": self.handle_display_brightness_setting_post,
             "/settings/language": self.handle_language_setting_post,
             "/settings/playback-speed": self.handle_playback_speed_setting_post,
+            "/settings/deep-sleep": self.handle_deep_sleep_setting_post,
             "/settings/screensaver": self.handle_screen_saver_setting_post,
             "/settings/sleep": self.handle_sleep_setting_post,
             "/podcasts": self.handle_podcasts_post,
@@ -549,6 +552,11 @@ class SetupHandler(BaseHTTPRequestHandler):
 
         if action in {"play", "pause"}:
             queue_web_player_command(action)
+            self.send_player_command_response()
+            return
+
+        if action == "wake":
+            queue_web_player_command("wake")
             self.send_player_command_response()
             return
 
@@ -786,6 +794,13 @@ class SetupHandler(BaseHTTPRequestHandler):
         if fields is None:
             return
         save_playback_speed_setting(one(fields, "playback_speed"))
+        self.redirect_home()
+
+    def handle_deep_sleep_setting_post(self) -> None:
+        fields = self.post_fields()
+        if fields is None:
+            return
+        save_config(replace(load_config(), deep_sleep_minutes=valid_deep_sleep_minutes(one(fields, "deep_sleep_minutes"))))
         self.redirect_home()
 
     def handle_screen_saver_setting_post(self) -> None:
@@ -1601,6 +1616,11 @@ def render_status_panel(
         for icon_name, color, label, state, value in tiles
     ) + render_vital_tiles(load_config(), status)
     return f"""
+    <div class="book-rest asleep{"" if status.asleep else " hidden"}" data-asleep>
+      <span class="book-art"><img src="/assets/franz/sleep-dark.png" alt=""></span>
+      <span class="row-text"><strong>Franz is fast asleep</strong><small>Press a knob or start something here.</small></span>
+      <button class="btn secondary small" type="button" data-wake>Wake up</button>
+    </div>
     {render_music_card(status)}
     {render_player_status_value(status, csrf_token)}
     <div class="book-rest{"" if music_has_stage(status) and status.has_session else " hidden"}" data-book-rest>
@@ -1848,6 +1868,7 @@ def render_settings_card(config: AppConfig, csrf_token: str = "") -> str:
             "headphones", "blue", "Headphone volume limit",
             render_select_form("/settings/headphones", "max_percent", options, "Headphone volume limit", csrf_input),
         )
+    deep_sleep_options = [(str(value), str(value) if value else "Off") for value in DEEP_SLEEP_MINUTES]
     return f"""
     <h3 class="section-label">Playback</h3>
     <div class="group">
@@ -1875,7 +1896,9 @@ def render_settings_card(config: AppConfig, csrf_token: str = "") -> str:
           <select class="select" id="screen_saver_dim" name="screen_saver_dim_percent" aria-label="Screen saver dim level">{render_screen_saver_dim_options(config.screen_saver_dim_percent)}</select>
         </form>
       </div>
+      {render_stack_row("moon", "night", "Deep sleep", render_segmented_form("/settings/deep-sleep", "deep_sleep_minutes", deep_sleep_options, str(config.deep_sleep_minutes), "Deep sleep", csrf_input), "min")}
     </div>
+    <p class="section-foot">When nothing plays for this many minutes, Franz switches the display and the sound off. A press on a knob or a start from the web app wakes him. While he sleeps he is not shown in Music Assistant.</p>
     <h3 class="section-label">Controls</h3>
     <div class="group">
       {render_row("click", "grey", "Control knob click sound", render_toggle("/settings/click", config.control_click_enabled, "Control knob click sound", csrf_input))}
@@ -2105,6 +2128,7 @@ MUSIC_PHASES = {
     "playing": "Music is playing",
     "paused": "Music is paused",
     "bluetooth": "Off while Bluetooth is connected",
+    "asleep": "Franz is asleep",
 }
 
 
@@ -2288,6 +2312,7 @@ def player_status_payload(status: WebPlayerStatus) -> dict:
         "musicArtist": status.music_artist,
         "musicVolume": status.music_volume,
         "musicCover": music_cover_url(status.music_cover),
+        "asleep": status.asleep,
         "nextId": status.next_id,
         "nextTitle": status.next_title,
     }
@@ -2486,6 +2511,7 @@ def player_status_event_signature(payload: dict) -> str:
         "output": payload.get("output"),
         "sleepTimer": payload.get("sleepTimer"),
         "chapterCount": payload.get("chapterCount"),
+        "asleep": payload.get("asleep"),
         "nextId": payload.get("nextId"),
         "music": [payload.get(key) for key in ("music", "musicTitle", "musicArtist", "musicVolume", "musicCover")],
     }

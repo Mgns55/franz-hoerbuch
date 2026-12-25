@@ -1,15 +1,10 @@
 from __future__ import annotations
 
 import subprocess
-import tempfile
 import unittest
-import wave
-from pathlib import Path
 
 from abs_kids_player.audio import (
-    BOOT_CHIME_SAMPLE_RATE,
     change_volume,
-    ensure_boot_chime_wav,
     parse_amixer_volume,
     parse_pactl_muted,
     parse_pactl_volume,
@@ -33,20 +28,6 @@ class FakeRunner:
 
 
 class AudioTest(unittest.TestCase):
-    def test_boot_chime_is_a_short_nonempty_mono_wav(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "boot-chime.wav"
-
-            ensure_boot_chime_wav(path)
-
-            with wave.open(str(path), "rb") as wav:
-                self.assertEqual(wav.getnchannels(), 1)
-                self.assertEqual(wav.getsampwidth(), 2)
-                self.assertEqual(wav.getframerate(), BOOT_CHIME_SAMPLE_RATE)
-                self.assertGreater(wav.getnframes(), BOOT_CHIME_SAMPLE_RATE // 2)
-                self.assertLess(wav.getnframes(), BOOT_CHIME_SAMPLE_RATE)
-                self.assertTrue(any(wav.readframes(wav.getnframes())))
-
     def test_parse_amixer_volume_reads_last_percent_and_mute_state(self) -> None:
         output = "Front Left: Playback 65 [65%] [on]\nFront Right: Playback 65 [65%] [off]\n"
 

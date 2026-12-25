@@ -62,6 +62,10 @@ class ProfileConfig:
     library_id: str = ""
 
 
+DEEP_SLEEP_MINUTES = (0, 15, 30, 60)
+DEFAULT_DEEP_SLEEP_MINUTES = 15
+
+
 @dataclass
 class AppConfig:
     server_url: str = ""
@@ -94,6 +98,7 @@ class AppConfig:
     screen_saver_word: str = ""
     hide_finished: bool = False
     display_brightness_percent: int = 100            # 20 (night) ... 100 (as delivered)
+    deep_sleep_minutes: int = DEFAULT_DEEP_SLEEP_MINUTES     # display and sound off when idle; 0: never
     music_speaker_enabled: bool = False              # a loudspeaker for Music Assistant (squeezelite)
     language: str = ""                               # "de", "en" or "" (follow CHAPTER_LANGUAGE)
 
@@ -144,6 +149,7 @@ def load_config() -> AppConfig:
         screen_saver_word=valid_screen_saver_word(data.get("screen_saver_word")),
         hide_finished=bool(data.get("hide_finished", False)),
         display_brightness_percent=valid_display_brightness_percent(data.get("display_brightness_percent")),
+        deep_sleep_minutes=valid_deep_sleep_minutes(data.get("deep_sleep_minutes")),
         music_speaker_enabled=bool(data.get("music_speaker_enabled", False)),
         language=valid_language(data.get("language")),
     )
@@ -268,6 +274,14 @@ def valid_screen_saver_dim_percent(value: object) -> int:
     except (TypeError, ValueError):
         return DEFAULT_SCREEN_SAVER_DIM_PERCENT
     return percent if percent in SCREEN_SAVER_DIM_LEVELS else DEFAULT_SCREEN_SAVER_DIM_PERCENT
+
+
+def valid_deep_sleep_minutes(value: object) -> int:
+    try:
+        minutes = int(value)
+    except (TypeError, ValueError):
+        return DEFAULT_DEEP_SLEEP_MINUTES
+    return minutes if minutes in DEEP_SLEEP_MINUTES else DEFAULT_DEEP_SLEEP_MINUTES
 
 
 def valid_sleep_timer_minutes(value: object) -> int:

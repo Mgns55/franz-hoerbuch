@@ -472,6 +472,8 @@ main.app-main {
 .music.is-big .music-volume { width: 100%; padding: 0 4px; }
 .tab-panel.is-flying > .music { animation: none; }
 .book-rest { margin-top: 16px; padding: 10px 14px 10px 12px; display: flex; align-items: center; gap: 12px; border-radius: var(--r-l); background: var(--bg-elev); box-shadow: var(--shadow-m); }
+.book-rest.asleep { margin: 0 0 14px; }
+.book-rest.asleep strong { white-space: normal; }
 .book-rest .book-art { width: 48px; height: 48px; }
 .book-rest .row-text { flex: 1; min-width: 0; }
 .book-rest small { display: block; font-size: 13px; color: var(--text-3); }
@@ -1404,6 +1406,8 @@ SCRIPT = r"""
     if (sheet && sheet.open) {
       if (chapterData && status.itemId === chapterData.itemId) { markChapter(chapterAt(livePosition(status))); } else { closeChapters(); }
     }
+    var asleep = $("[data-asleep]");
+    if (asleep) { asleep.classList.toggle("hidden", !status.asleep); }
     applyMusic(status);
     applyNext(status);
     setCover(status);
@@ -1763,6 +1767,9 @@ SCRIPT = r"""
     shown.itemId = chosen.id; shown.coverUrl = chosen.cover; shown.chapter = T.fetching;
     shown.chapterCount = 0; shown.isPlaying = false; shown.currentTime = 0; shown.duration = 0;
     return shown;
+  }
+  if ($("[data-wake]")) {
+    $("[data-wake]").addEventListener("click", function () { haptic(); latest.asleep = false; applyPlayerStatus(latest); postPlayer({action: "wake"}); });
   }
   if (shelf) {
     $("[data-books-open]").addEventListener("click", openBooks);

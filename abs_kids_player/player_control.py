@@ -46,6 +46,7 @@ class WebPlayerStatus:
     music_artist: str = ""
     music_volume: int = 0
     music_cover: str = ""
+    asleep: bool = False               # deep sleep: display and sound are off
     next_id: str = ""                  # the book that starts when this one has ended
     next_title: str = ""
 
@@ -103,6 +104,7 @@ def load_web_player_status() -> WebPlayerStatus:
         music_artist=str(data.get("music_artist", "")),
         music_volume=clamp_int(data.get("music_volume"), 0, 100, 0),
         music_cover=str(data.get("music_cover", "")),
+        asleep=bool(data.get("asleep", False)),
         next_id=str(data.get("next_id", "")),
         next_title=str(data.get("next_title", "")),
     )
@@ -164,6 +166,13 @@ def queue_web_player_command(action: str, value: int | None = None, text: str = 
         commands.append(asdict(command))
         write_command_data(commands)
     return command
+
+
+def web_player_command_waits() -> bool:
+    try:
+        return commands_path().stat().st_size > 2
+    except OSError:
+        return False
 
 
 def consume_web_player_commands() -> list[WebPlayerCommand]:

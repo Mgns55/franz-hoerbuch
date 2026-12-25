@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import gc
+import ctypes
 import faulthandler
 import math
 import os
@@ -36,7 +38,6 @@ from .audio import (
     AudioError,
     VolumeState,
     change_volume,
-    play_boot_chime,
     play_control_click,
     toggle_mute,
 )
@@ -73,6 +74,7 @@ from .network import device_display_name, get_lan_ip
 from .player_control import (
     WebPlayerStatus,
     consume_web_player_commands,
+    web_player_command_waits,
     load_next_book,
     queue_web_player_command,
     save_next_book,
@@ -131,6 +133,8 @@ from . import easter_eggs
 DEFAULT_REFRESH_SECONDS = 0.14
 ANIMATION_REFRESH_SECONDS = 1 / 30       # while something glides or fades (the A-Z bar)
 PROBLEM_SECONDS = 15.0                   # long enough to fetch a grown-up
+DEEP_SLEEP_LOOK_SECONDS = 0.5              # asleep: how often to look for a command from the web page
+DEEP_SLEEP_WIFI_SECONDS = 60.0
 MUSIC_BROWSE_SECONDS = 15.0               # looking for a book while music plays
 FRANZ_REFRESH_SECONDS = 1 / 12           # while Franz listens along next to the clock
 DEFAULT_STATUS_REFRESH_SECONDS = 5.0
@@ -424,6 +428,7 @@ PROFILE_SWITCH_FRAME = TwoLineFrame("Switching profile", "Please wait")
 
 # Extra fields for the web/MQTT status that the playback object does not know.
 STATUS_EXTRAS: dict = {
+    "asleep": False,
     "music": MusicState(),
     "battery_percent": -1, "charging": False, "profile": "", "profiles": (),
     "output": "speaker", "headphones_available": False,
@@ -838,6 +843,30 @@ def consume_screen_saver_wake_input(
     return screen_saver_visible and consumed, quiet_until
 
 
+def pressed_awake(events: Any) -> bool:
+    """Deep sleep ends with a press; a knob that is only turned (in a bag, by a cat) does nothing."""
+    pressed = False
+    while True:
+        try:
+            pressed = events.get_nowait().name not in ("nav", "volume") or pressed
+        except queue.Empty:
+            return pressed
+
+
+def may_sleep_deeply(config: AppConfig, now: float, quiet_since: float, connected_or_stored: bool) -> bool:
+    """Only a player that is set up: otherwise the display must keep saying what to do."""
+    minutes = config.deep_sleep_minutes
+    return minutes > 0 and now - quiet_since >= minutes * 60 and config.is_ready and connected_or_stored
+
+
+def give_back_memory() -> None:
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
 def drain_input_events(events: queue.SimpleQueue[InputEvent]) -> None:
     while True:
         try:
@@ -987,6 +1016,7 @@ def web_status_for_playback(
         music_artist=STATUS_EXTRAS["music"].artist,
         music_volume=STATUS_EXTRAS["music"].volume,
         music_cover=STATUS_EXTRAS["music"].cover,
+        asleep=STATUS_EXTRAS["asleep"],
         next_id=NEXT_BOOK["id"],
         next_title=NEXT_BOOK["title"],
     )
@@ -1481,6 +1511,8 @@ def run_oled_service(
         update_signature: tuple[int, int] | None = (-1, -1)
         last_input_at = time.monotonic()
         last_loop_at = last_input_at
+        deep_asleep = False
+        last_busy_at = last_input_at               # last sound or command; with last_input_at: quiet since
         last_runtime_config_load = last_input_at
         last_full_config_load = last_input_at
         last_software_update_load = 0.0
@@ -1496,7 +1528,6 @@ def run_oled_service(
         last_playback_volume_state: tuple[int, bool] | None = None
         last_playback_state_save = 0.0
         last_health_log = time.monotonic() - HEALTH_LOG_SECONDS + 60
-        boot_chime_played = False
         while not shutdown.requested:
             try:
                 now = time.monotonic()
@@ -1517,6 +1548,11 @@ def run_oled_service(
                         software_update_active = update_state_is_active(software_update_state)
                         software_update_display_ready = software_update_state.display_ready
                 if software_update_active:
+                    if deep_asleep:
+                        deep_asleep = STATUS_EXTRAS["asleep"] = False
+                        last_busy_at = now
+                        display.set_power(True)
+                        wifi_poller.interval_seconds = DEFAULT_STATUS_REFRESH_SECONDS
                     music_speaker.configure(False)
                     drain_input_events(events)
                     spoken_navigation.cancel()
@@ -1576,6 +1612,24 @@ def run_oled_service(
                         )
                     menu.set_headphones(runtime_config.headphones_enabled, headphones_on)
                     STATUS_EXTRAS["headphones_available"] = runtime_config.headphones_enabled
+                if deep_asleep:
+                    if pressed_awake(events) or web_player_command_waits() or not may_sleep_deeply(
+                        runtime_config, now, max(last_input_at, last_busy_at), True
+                    ):
+                        print("Deep sleep: awake")
+                        deep_asleep = STATUS_EXTRAS["asleep"] = False
+                        last_input_at = last_busy_at = now
+                        wake_input_quiet_until = now + DEFAULT_WAKE_INPUT_QUIET_SECONDS    # the press only wakes
+                        screen_saver_visible = False
+                        if sleep_timer.wake():
+                            menu.dismiss_sleep_confirmation()
+                        last_home_load = 0.0               # look for new books
+                        wifi_poller.interval_seconds = DEFAULT_STATUS_REFRESH_SECONDS
+                        display.set_power(True)
+                    else:
+                        publish_web_player_status(playback, software_volume, software_muted)
+                        wait_for_input_or_timeout(shutdown, events, DEEP_SLEEP_LOOK_SECONDS, now)
+                        continue
                 music_speaker.configure(
                     # Bluetooth headphones take one sound at a time: they belong to the book
                     runtime_config.music_speaker_enabled and not bluetooth_connected,
@@ -2250,9 +2304,6 @@ def run_oled_service(
                     book_refresh_started = False
                     cached_home_frame = None
                     frame = frame_for_boot_state(status, startup_waiting=startup_waiting, saved_wifi=saved_wifi)
-                if not boot_chime_played and not isinstance(frame, SplashFrame):
-                    boot_chime_played = True
-                    play_boot_chime()
                 music = music_speaker.state
                 music_in_front = (
                     music_and_book.in_front(now, music, playback.is_playing) and not sleep_timer.prompt_active
@@ -2270,6 +2321,26 @@ def run_oled_service(
                             else franz_motion.Pose()
                         ),
                     )
+                if (
+                    playback.is_playing or music.playing or playback_loading or egg_player.active
+                    or bluetooth_pairing_in_progress or manual_sleep_timer.active
+                ):
+                    last_busy_at = now
+                if may_sleep_deeply(
+                    runtime_config, now, max(last_input_at, last_busy_at), online or offline_library
+                ):
+                    print("Deep sleep: display, amplifier and music speaker off")
+                    deep_asleep = STATUS_EXTRAS["asleep"] = True
+                    display.set_power(False)
+                    if amp_shutdown is not None:
+                        amp_shutdown.set_shutdown(True)
+                    music_speaker.configure(False)
+                    STATUS_EXTRAS["music"] = MusicState("asleep") if runtime_config.music_speaker_enabled else MusicState()
+                    save_playback_state(playback)
+                    wifi_poller.interval_seconds = DEEP_SLEEP_WIFI_SECONDS
+                    give_back_memory()
+                    publish_web_player_status(playback, software_volume, software_muted, force=True)
+                    continue
                 normal_screen_saver_active = screen_saver_is_active(
                     now,
                     last_input_at,

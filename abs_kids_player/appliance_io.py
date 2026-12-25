@@ -48,6 +48,9 @@ class ConsoleDisplay:
     def set_brightness(self, percent: int) -> None:
         pass
 
+    def set_power(self, on: bool) -> None:
+        pass
+
 
 SCREEN_SAVER_DRIFT_FRAMES = 450            # about once a minute
 
@@ -698,6 +701,10 @@ class Sh1122Display:
         left, _top, right, _bottom = self.draw.textbbox((0, 0), text, font=font)
         x = max(0, (self.width - (right - left)) // 2)
         self.draw.text((x, y), text, font=font, fill=fill)
+
+    def set_power(self, on: bool) -> None:
+        """Off: the panel is dark and draws next to nothing; it keeps its settings."""
+        self.command([0xAF if on else 0xAE])
 
     def close(self) -> None:
         self.command([0xAE])

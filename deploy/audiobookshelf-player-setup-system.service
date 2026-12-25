@@ -4,6 +4,8 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
+# fewer memory pools: Python with threads otherwise keeps several MB for nothing
+Environment=MALLOC_ARENA_MAX=2
 Environment=CHAPTER_LANGUAGE=de
 Environment=CHAPTER_AUDIO_CACHE_DIR=/home/chapter/.cache/chapter/audio
 Type=simple

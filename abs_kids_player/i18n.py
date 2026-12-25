@@ -486,6 +486,13 @@ WEB = {
         "Such dir unten ein Buch aus oder nimm am Player den Menü-Knopf.",
     "Choose a book": "Buch aussuchen",
     "Up next:": "Danach:",
+    "Deep sleep": "Tiefschlaf",
+    "When nothing plays for this many minutes, Franz switches the display and the sound off. A press on a knob or a start from the web app wakes him. While he sleeps he is not shown in Music Assistant.":
+        "Läuft so viele Minuten nichts, schaltet Franz Display und Ton aus. Ein Druck auf einen Knopf oder ein Start aus der Web-App weckt ihn. Solange er schläft, ist er in Music Assistant nicht zu sehen.",
+    "Franz is fast asleep": "Franz schläft tief",
+    "Press a knob or start something here.": "Drück einen Knopf oder starte hier etwas.",
+    "Wake up": "Wecken",
+    "Franz is asleep": "Franz schläft",
     "Ready in about": "Fertig in etwa",
     "One more moment": "Noch einen Moment",
     "Almost done": "Gleich fertig",

@@ -17,16 +17,6 @@ CONTROL_CLICK_SAMPLE_RATE = 16000
 CONTROL_CLICK_SECONDS = 0.018
 CONTROL_CLICK_FREQUENCY_HZ = 1150
 CONTROL_CLICK_MAX_PERCENT = 18
-BOOT_CHIME_WAV_PATH = Path("/tmp/chapter-boot-chime-v2.wav")
-BOOT_CHIME_SAMPLE_RATE = 24000
-BOOT_CHIME_VOICES = (
-    (0.000, 0.20, 523.25, 0.72),
-    (0.085, 0.20, 659.25, 0.76),
-    (0.170, 0.22, 783.99, 0.80),
-    (0.265, 0.22, 987.77, 0.82),
-    (0.360, 0.34, 1046.50, 1.00),
-    (0.455, 0.22, 1318.51, 0.42),
-)
 
 
 class AudioError(RuntimeError):
@@ -132,52 +122,6 @@ def ensure_control_click_wav(path: Path = CONTROL_CLICK_WAV_PATH) -> None:
             wav.setnchannels(1)
             wav.setsampwidth(2)
             wav.setframerate(CONTROL_CLICK_SAMPLE_RATE)
-            wav.writeframes(bytes(frames))
-    except OSError:
-        return
-
-
-def play_boot_chime() -> None:
-    ensure_boot_chime_wav()
-    try:
-        subprocess.Popen(
-            ["aplay", "-q", str(BOOT_CHIME_WAV_PATH)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except (FileNotFoundError, OSError):
-        return
-
-
-def ensure_boot_chime_wav(path: Path = BOOT_CHIME_WAV_PATH) -> None:
-    if path.exists():
-        return
-
-    frames = bytearray()
-    chime_seconds = max(start + duration for start, duration, _frequency, _level in BOOT_CHIME_VOICES)
-    sample_count = max(1, round(BOOT_CHIME_SAMPLE_RATE * chime_seconds))
-    for index in range(sample_count):
-        elapsed = index / BOOT_CHIME_SAMPLE_RATE
-        mixed = 0.0
-        for start, duration, frequency_hz, level in BOOT_CHIME_VOICES:
-            note_elapsed = elapsed - start
-            if note_elapsed < 0 or note_elapsed >= duration:
-                continue
-            remaining = duration - note_elapsed
-            attack = min(1.0, note_elapsed / 0.010)
-            release = min(1.0, remaining / 0.075)
-            envelope = min(attack, release)
-            phase = 2 * math.pi * frequency_hz * note_elapsed
-            tone = math.sin(phase) + 0.14 * math.sin(phase * 2)
-            mixed += (tone / 1.14) * envelope * level
-        sample = round(math.tanh(mixed * 0.72) * 32767 * 0.13)
-        frames.extend(sample.to_bytes(2, byteorder="little", signed=True))
-
-    try:
-        with wave.open(str(path), "wb") as wav:
-            wav.setnchannels(1)
-            wav.setsampwidth(2)
-            wav.setframerate(BOOT_CHIME_SAMPLE_RATE)
             wav.writeframes(bytes(frames))
     except OSError:
         return
