@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from abs_kids_player import i18n, music_speaker as M, oled_service, player_control, setup_server
+from abs_kids_player import i18n, music_speaker as M, oled_service, player_control, setup_server, vitals
 from abs_kids_player.appliance_io import InputEvent
 from abs_kids_player.config import AppConfig
 from abs_kids_player.models import Chapter
@@ -245,6 +245,23 @@ class ChapterTest(unittest.TestCase):
         self.assertEqual(data["chapters"][1], {"title": "Zwei", "start": 60.5, "end": 120})
         (Path(self.folder.name) / player_control.CHAPTERS_NAME).write_text("[broken")
         self.assertEqual(player_control.load_web_player_chapters()["chapters"], [])
+
+
+class VitalsTest(unittest.TestCase):
+    def test_memory_and_temperature(self):
+        with tempfile.TemporaryDirectory() as folder:
+            memory, heat = Path(folder) / "meminfo", Path(folder) / "temp"
+            memory.write_text("MemTotal: 430080 kB\nMemFree: 10240 kB\nMemAvailable: 215040 kB\n")
+            heat.write_text("71400\n")
+            with patch.object(vitals, "MEMINFO", memory), patch.object(vitals, "TEMPERATURE", heat):
+                self.assertEqual(vitals.vitals(), {"memoryUsed": 210, "memoryTotal": 420, "temperature": 71, "heat": "warn"})
+                tiles = setup_server.render_vital_tiles(AppConfig(music_speaker_enabled=True), player_control.WebPlayerStatus(music="ready"))
+                self.assertIn("210 MB", tiles)
+                self.assertIn("71 °C", tiles)
+                self.assertIn('class="value ok" data-music-phase', tiles)
+                heat.unlink(), memory.write_text("")
+                self.assertIsNone(vitals.vitals()["temperature"])
+                self.assertIn("–", setup_server.render_vital_tiles(AppConfig(), player_control.WebPlayerStatus()))
 
 
 class PageTest(unittest.TestCase):

@@ -22,6 +22,7 @@ ICON_PATHS = {
     "vol-low": '<path d="M11 5 6 9H2.5v6H6l5 4V5z"/>',
     "vol-high": '<path d="M11 5 6 9H2.5v6H6l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',
     "moon": '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>',
+    "heat": '<path d="M14 14.5V5a2.5 2.5 0 0 0-5 0v9.5a4.5 4.5 0 1 0 5 0z"/><path d="M11.5 9v8"/>',
     "speaker": '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.5"/><path d="M12 6.5h.01"/>',
     "headphones": '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
     "user": '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -520,6 +521,11 @@ input[type="range"].volume-slider {
 .status-tile .value strong { font-weight: 600; }
 .status-tile .ok, .ok { color: var(--ok); }
 .status-tile .bad, .bad { color: var(--bad); }
+.status-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.status-tile .warn { color: var(--warn); }
+.tile-note { margin-top: 6px; font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.meter { height: 6px; margin-top: 8px; border-radius: 3px; background: var(--bg-sunken); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--purple); transition: width .6s var(--ease); }
 
 /* ---------- grouped lists (settings) ---------- */
 .group {
@@ -1369,8 +1375,9 @@ SCRIPT = r"""
       volume.style.setProperty("--value", status.musicVolume + "%");
     }
     $all("[data-listening-only]").forEach(function (element) { element.classList.toggle("hidden", !status.hasSession && !active); });
-    var row = $("[data-music-phase]");
-    if (row && T.musicPhases[status.music]) { row.textContent = T.musicPhases[status.music]; }
+    $all("[data-music-phase]").forEach(function (row) { if (T.musicPhases[status.music]) { row.textContent = T.musicPhases[status.music]; } });
+    var tile = $("[data-music-state]");
+    if (tile) { tile.className = "value " + (T.musicStates[status.music] || ""); }
   }
   if ($("[data-music]")) {
     $("[data-music-toggle]").addEventListener("click", function () {
@@ -1815,6 +1822,25 @@ SCRIPT = r"""
   activateTab(savedTab(), false);
   started = true;
   refreshSystemUpdateStatus();
+  /* ---------- memory and temperature ---------- */
+  function refreshVitals() {
+    if (document.hidden || document.body.getAttribute("data-tab") !== "overview" || !$("[data-memory-bar]")) { return; }
+    fetch("/system/vitals", {credentials: "same-origin", cache: "no-store"})
+      .then(function (response) { if (!response.ok) { throw new Error(); } return response.json(); })
+      .then(function (now) {
+        if (now.memoryTotal) {
+          $("[data-memory-free]").textContent = (now.memoryTotal - now.memoryUsed) + " MB";
+          $("[data-memory-used]").textContent = now.memoryUsed + " / " + now.memoryTotal + " MB";
+          $("[data-memory-bar]").style.width = Math.round(100 * now.memoryUsed / now.memoryTotal) + "%";
+        }
+        var heat = $("[data-temperature]");
+        heat.textContent = now.temperature === null ? "\u2013" : now.temperature + " \u00b0C";
+        heat.className = "value " + now.heat;
+      })
+      .catch(function () {});
+  }
+  window.setInterval(refreshVitals, 5000);
+
   var problemBox = document.querySelector("[data-problems]");
   var problemHtml = null;
   function refreshProblems() {

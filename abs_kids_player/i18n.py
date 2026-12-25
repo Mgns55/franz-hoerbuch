@@ -262,6 +262,11 @@ WEB = {
     # Music Assistant and chapters
     "Music": "Musik",
     "Music on Franz": "Musik auf Franz",
+    "Squeezelite": "Squeezelite",
+    "Memory (RAM)": "Arbeitsspeicher (RAM)",
+    "free": "frei",
+    "used": "genutzt",
+    "Temperature": "Temperatur",
     "Music volume": "Lautstärke der Musik",
     "Loudspeaker for Music Assistant": "Lautsprecher für Music Assistant",
     "Franz appears as a player in Music Assistant. It needs the player provider “Squeezelite” there.":

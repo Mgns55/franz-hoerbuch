@@ -62,6 +62,7 @@ from .config import (
 from .library_cache import clear_cached_books
 from .player_state import clear_last_playback
 from .network import device_display_name
+from .vitals import vitals
 from .player_control import (
     WebPlayerStatus,
     load_web_player_chapters,
@@ -323,6 +324,9 @@ class SetupHandler(BaseHTTPRequestHandler):
             return
         if path == "/player/status":
             self.send_player_status_json()
+            return
+        if path == "/system/vitals":
+            self.send_json(vitals())
             return
         if path == "/player/chapters":
             self.send_json(load_web_player_chapters())
@@ -1571,7 +1575,7 @@ def render_status_panel(
         <div><div class="label">{label}</div><div class="value {state}">{value}</div></div>
       </div>"""
         for icon_name, color, label, state, value in tiles
-    )
+    ) + render_vital_tiles(load_config(), status)
     return f"""
     {render_music_card(status)}
     {render_player_status_value(status, csrf_token)}
@@ -1592,6 +1596,30 @@ def render_status_panel(
     <div class="status-grid" aria-label="Player status">{tiles_html}
     </div>
     """
+
+
+def render_vital_tiles(config: AppConfig, status: WebPlayerStatus) -> str:
+    """Squeezelite, memory and temperature; the page keeps them fresh by itself."""
+    phase = status.music if config.music_speaker_enabled else "off"
+    now = vitals()
+    used, total, heat = now["memoryUsed"], now["memoryTotal"], now["temperature"]
+    known = used is not None
+    percent = round(100 * used / total) if known and total else 0
+    return f"""
+      <div class="status-tile">
+        <span class="tile-icon yellow">{web_ui.icon("speaker")}</span>
+        <div><div class="label">Squeezelite</div><div class="value {MUSIC_STATES.get(phase, "")}" data-music-phase data-music-state>{MUSIC_PHASES.get(phase, "Off")}</div></div>
+      </div>
+      <div class="status-tile">
+        <span class="tile-icon grey">{web_ui.icon("chip")}</span>
+        <div><div class="label">Memory (RAM)</div><div class="value"><span data-memory-free>{f"{total - used} MB" if known else "–"}</span> <span>free</span></div>
+        <div class="meter" aria-hidden="true"><i data-memory-bar style="width:{percent}%"></i></div>
+        <div class="tile-note"><span data-memory-used>{f"{used} / {total} MB" if known else "–"}</span> <span>used</span></div></div>
+      </div>
+      <div class="status-tile">
+        <span class="tile-icon red">{web_ui.icon("heat")}</span>
+        <div><div class="label">Temperature</div><div class="value {now["heat"]}" data-temperature>{f"{heat} °C" if heat is not None else "–"}</div></div>
+      </div>"""
 
 
 def render_choice_chip(group: str, value: str, label: str, selected: str, icon_name: str = "") -> str:
@@ -2038,6 +2066,9 @@ MUSIC_PHASES = {
 }
 
 
+MUSIC_STATES = {"ready": "ok", "playing": "ok", "paused": "ok", "missing": "bad"}      # colour of the status tile
+
+
 def render_music_speaker_card(config: AppConfig, status: WebPlayerStatus, csrf_token: str = "") -> str:
     phase = status.music if config.music_speaker_enabled else "off"
     state = MUSIC_PHASES.get(phase, "Off")
@@ -2162,6 +2193,7 @@ def audiobookshelf_summary(config: AppConfig, abs_status: tuple[bool, str]) -> s
 def ui_texts_json() -> str:
     texts: dict = {key: i18n.web_text(value) for key, value in web_ui.SCRIPT_TEXTS.items()}
     texts["musicPhases"] = {phase: i18n.web_text(text) for phase, text in MUSIC_PHASES.items()}
+    texts["musicStates"] = MUSIC_STATES
     return script_json(texts)
 
 
