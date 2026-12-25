@@ -71,6 +71,7 @@ from .player_control import (
     queue_web_player_command,
 )
 from .podcast import PodcastError, resolve_podcast_config
+from .rotary_ui import library_entries, series_member_title
 from .software_update import (
     UPDATE_SERVICE_NAME,
     SoftwareUpdateState,
@@ -221,7 +222,7 @@ PAGE = """<!doctype html>
     <ol class="chapter-list" data-chapter-list></ol>
   </dialog>
   <dialog class="sheet tall" data-books aria-labelledby="books-title">
-    <div class="sheet-head"><h2 id="books-title">Books</h2><button class="btn secondary small" type="button" data-books-close>Done</button></div>
+    <div class="sheet-head"><button class="sheet-back" type="button" data-books-back aria-label="Back to all books" hidden>{icon_chevron}</button><h2 id="books-title">Books</h2><button class="btn secondary small" type="button" data-books-close>Done</button></div>
     <div class="book-search"><input class="field" type="search" data-book-search aria-label="Search title or author" placeholder="Search title or author" autocomplete="off" autocapitalize="off" enterkeyhint="search"></div>
     <div class="book-list" data-book-list></div>
   </dialog>
@@ -895,6 +896,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             icon_connections=web_ui.icon("connections"),
             icon_system=web_ui.icon("system"),
             icon_play=web_ui.icon("play"),
+            icon_chevron=web_ui.icon("chevron"),
             icon_pause=web_ui.icon("pause"),
             icon_check=web_ui.icon("check"),
             status_panel=render_status_panel(wifi, abs_state, player_status, bt_state, csrf_token),
@@ -2268,19 +2270,26 @@ def player_status_payload(status: WebPlayerStatus) -> dict:
 
 
 def library_payload() -> dict:
-    """The books as the player's menu has them (it writes them down after every look at the server)."""
+    """The books as the player's menu has them (it writes them down after every look at the server),
+    with the same series: ``series`` is the folder a book is in, ``short`` its title in there."""
+    config = load_config()
+    books = load_cached_books(config)
     return {
         "books": [
             {
                 "id": book.id,
                 "title": book.display_title,
+                "short": series_member_title(book, entry.series) if entry.series else "",
+                "series": entry.series,
+                "part": book.series_sequence if entry.series else "",
                 "author": book.author,
                 "duration": book.duration,
                 "position": book.current_time if book.has_play_history else 0,
                 "finished": book.finished,
                 "cover": f"{cover_url(book.id)}&small=1" if cover_url(book.id) else "",
             }
-            for book in load_cached_books(load_config())
+            for entry in library_entries(books, config.group_series)
+            for book in (books[index] for index in entry.book_indexes)
         ]
     }
 

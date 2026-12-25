@@ -92,6 +92,22 @@ class ChooseBookTest(unittest.TestCase):
         self.assertEqual([book["finished"] for book in books], [False, True, False])
         self.assertEqual([book["cover"] for book in books], ["/player/cover?id=b1&small=1", "/player/cover?id=b2&small=1", ""])
 
+    def test_series_are_folders_like_in_the_menu(self):
+        books = [
+            Book("a", "Bande: Zehn", "A", 9, "", series_name="Bande", series_sequence="10"),
+            Book("x", "Solo", "A", 9, "", series_name="Allein", series_sequence="1"),
+            Book("b", "Bande: Zwei", "A", 9, "", series_name="Bande", series_sequence="2"),
+        ]
+        for grouped, expected in (
+            (True, [("b", "Bande", "Zwei"), ("a", "Bande", "Zehn"), ("x", "", "")]),
+            (False, [("a", "", ""), ("x", "", ""), ("b", "", "")]),
+        ):
+            config = AppConfig(server_url="https://a", token="t", group_series=grouped)
+            library_cache.save_cached_books(config, books)
+            with patch.object(setup_server, "load_config", return_value=config):
+                listed = setup_server.library_payload()["books"]
+            self.assertEqual([(book["id"], book["series"], book["short"]) for book in listed], expected)
+
 
 if __name__ == "__main__":
     unittest.main()

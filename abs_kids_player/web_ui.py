@@ -388,6 +388,17 @@ main.app-main {
 .book-open small { display: block; font-size: 14px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .book-open small[hidden] { display: none; }
 .book-open > .icon { width: 18px; height: 18px; color: var(--text-3); transform: rotate(-90deg); }
+.sheet-back { width: 44px; height: 44px; margin: -6px 2px -6px -12px; flex: none; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--purple-ink); }
+.sheet-back .icon { width: 24px; height: 24px; transform: rotate(90deg); }
+#books-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 12px; }
+.folder .book-head > .icon { width: 18px; height: 18px; flex: none; color: var(--text-3); transform: rotate(-90deg); }
+.folder .book-art { overflow: visible; margin-top: 8px; background: none; }
+.folder .book-art::before, .folder .book-art::after { content: ""; position: absolute; border-radius: 10px; background: var(--purple); height: 20px; }
+.folder .book-art::before { left: 10px; right: 10px; top: -8px; opacity: .35; }
+.folder .book-art::after { left: 5px; right: 5px; top: -4px; opacity: .65; }
+.folder .book-art img { z-index: 1; }
+.folder .book-art img:first-child { width: 60px; height: 60px; padding: 8px; border-radius: 12px; background: #2c1650; object-fit: contain; }
+.folder .book-art .book-cover { border-radius: 12px; z-index: 2; }
 .sheet.tall { height: min(88dvh, 860px); max-height: none; }
 .book-search { padding: 12px 16px 8px; }
 .book-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px calc(16px + var(--safe-bottom)); }
@@ -1473,25 +1484,74 @@ SCRIPT = r"""
     if (book.position > 0 && book.duration > book.position) { return T.left.replace("{t}", formatDuration(book.duration - book.position)); }
     return "";
   }
-  function bookRow(book) {
+  var openSeries = "";                 /* the folder that is open */
+  var shelfPlace = 0;                  /* where the list was before */
+  function inSeries(name) { return books.filter(function (book) { return book.series === name; }); }
+  function coverArt(address) {
+    var art = make("span", "book-art");
+    var franz = make("img"); franz.src = "/assets/franz/play-dark.png"; franz.alt = "";
+    art.appendChild(franz);
+    if (address) {
+      var cover = make("img", "book-cover"); cover.loading = "lazy"; cover.alt = "";
+      cover.onload = function () { cover.classList.add("is-loaded"); };
+      cover.onerror = function () { cover.remove(); };
+      cover.src = address;
+      art.appendChild(cover);
+    }
+    return art;
+  }
+  /* the same place the player's menu goes to: begun, else the first one not heard yet */
+  function goOnIn(list) {
+    var at = list.findIndex(function (book) { return book.position > 0; });
+    if (at < 0) { at = list.findIndex(function (book) { return !book.finished; }); }
+    return Math.max(0, at);
+  }
+  function folderRow(name) {
+    var list = inSeries(name);
+    var row = make("div", "book folder");
+    var head = make("button", "book-head");
+    head.type = "button";
+    head.appendChild(coverArt(list[goOnIn(list)].cover));
+    var text = make("span", "book-text");
+    text.appendChild(make("strong", "", name));
+    var heard = list.filter(function (book) { return book.finished; }).length;
+    text.appendChild(make("span", "", T.inFolder.replace("{n}", list.length) + (heard ? " \u00b7 " + T.heard.replace("{n}", heard) : "")));
+    if (list.some(function (book) { return latest && latest.hasSession && latest.itemId === book.id; })) { text.appendChild(make("small", "", T.playingNow)); }
+    head.appendChild(text);
+    head.appendChild($("[data-books-back] svg").cloneNode(true));
+    head.addEventListener("click", function () { haptic(); shelfPlace = $("[data-book-list]").scrollTop; showSeries(name); });
+    row.appendChild(head);
+    return row;
+  }
+  function showSeries(name) {
+    var back = !name;
+    openSeries = name;
+    fillBooks();
+    var list = $("[data-book-list]");
+    if (back) { list.scrollTop = shelfPlace; }
+    else {
+      var next = list.children[goOnIn(inSeries(name))];
+      if (next) { list.scrollTop = next.offsetTop - list.offsetTop - list.clientHeight / 3; }
+      $("[data-books-back]").focus({preventScroll: true});
+    }
+    [list, $("#books-title")].forEach(function (part) {
+      move(part, [{opacity: 0, transform: "translateX(" + (back ? -36 : 36) + "px)"}, {opacity: 1, transform: "none"}], {duration: 300, easing: SOFT});
+    });
+  }
+  /* "Folge 12: ..." already says its number */
+  function numbered(book) {
+    var said = book.short.split(/[^0-9.,]+/).map(Number).indexOf(Number(book.part)) >= 0;
+    return (book.part && !said ? book.part + " \u00b7 " : "") + book.short;
+  }
+  function bookRow(book, inside) {
     var row = make("div", "book");
     row.setAttribute("data-book", book.id);
     var head = make("button", "book-head");
     head.type = "button";
     head.setAttribute("aria-expanded", "false");
-    var art = make("span", "book-art");
-    var franz = make("img"); franz.src = "/assets/franz/play-dark.png"; franz.alt = "";
-    art.appendChild(franz);
-    if (book.cover) {
-      var cover = make("img", "book-cover"); cover.loading = "lazy"; cover.alt = "";
-      cover.onload = function () { cover.classList.add("is-loaded"); };
-      cover.onerror = function () { cover.remove(); };
-      cover.src = book.cover;
-      art.appendChild(cover);
-    }
-    head.appendChild(art);
+    head.appendChild(coverArt(book.cover));
     var text = make("span", "book-text");
-    text.appendChild(make("strong", "", book.title));
+    text.appendChild(make("strong", "", inside ? numbered(book) : book.title));
     if (book.author) { text.appendChild(make("span", "", book.author)); }
     text.appendChild(make("small", "", bookState(book)));
     if (book.position > 0 && book.duration > 0) {
@@ -1536,6 +1596,13 @@ SCRIPT = r"""
     var words = plain($("[data-book-search]").value).split(/\s+/).filter(Boolean);
     list.textContent = "";
     openBook = "";
+    $("[data-books-back]").hidden = !openSeries;
+    $(".book-search").hidden = Boolean(openSeries);
+    $("#books-title").textContent = openSeries || T.books;
+    if (openSeries) {
+      inSeries(openSeries).forEach(function (book) { list.appendChild(bookRow(book, true)); });
+      return;
+    }
     function group(title, some) {
       if (!some.length) { return; }
       if (title) { list.appendChild(make("h3", "", title)); }
@@ -1551,7 +1618,12 @@ SCRIPT = r"""
     } else {
       var begun = books.filter(function (book) { return book.position > 0; });
       group(T.goOn, begun);
-      group(begun.length ? T.allBooks : "", books.filter(function (book) { return !(book.position > 0); }));
+      if (begun.length) { list.appendChild(make("h3", "", T.allBooks)); }
+      var shown = {};
+      books.forEach(function (book) {
+        if (!book.series) { if (!(book.position > 0)) { list.appendChild(bookRow(book)); } return; }
+        if (!shown["s" + book.series]) { shown["s" + book.series] = true; list.appendChild(folderRow(book.series)); }
+      });
       if (!books.length) { list.appendChild(make("p", "book-none", T.noBooks)); }
     }
     list.scrollTop = 0;
@@ -1564,6 +1636,7 @@ SCRIPT = r"""
       .then(function (data) {
         if (shelf.open) { return; }
         books = data.books;
+        openSeries = "";
         $("[data-book-search]").value = "";
         slideUp(shelf);
         fillBooks();
@@ -1607,6 +1680,7 @@ SCRIPT = r"""
   if (shelf) {
     $("[data-books-open]").addEventListener("click", openBooks);
     $("[data-book-search]").addEventListener("input", fillBooks);
+    $("[data-books-back]").addEventListener("click", function () { haptic(); showSeries(""); });
     prepareSheet(shelf, $("[data-books-close]"));
   }
 
@@ -2106,6 +2180,9 @@ SCRIPT_TEXTS = {
     "nextOff": "Nothing planned next",
     "goOn": "Go on listening",
     "allBooks": "All books",
+    "books": "Books",
+    "inFolder": "{n} books",
+    "heard": "{n} heard",
     "noHits": "No book found",
     "noBooks": "No books here yet. Is Audiobookshelf connected?",
     "fetching": "Franz is getting the book",
