@@ -111,6 +111,8 @@ DISPLAY = {
     "Check connection": "Verbindung prüfen",
     "Check library": "Bibliothek prüfen",
     "Look at": "Schau auf",
+    "Position in the book": "Position im Buch",
+    "Say hello to Franz": "Franz Hallo sagen",
     "Books unavailable": "Bücher nicht verfügbar",
     "Check setup": "Einrichtung prüfen",
     "Grabbing that book": "Ich hole das Buch",

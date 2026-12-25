@@ -1045,6 +1045,13 @@ def handle_web_player_commands(
                 changed = True
             continue
 
+        if command.action == "seek_to" and command.value is not None:
+            if playback.session is not None:
+                playback.seek_global(max(command.value, 0))       # ends at the length of the book
+                menu.update_playback(playback.current_time, playback.is_playing)
+                changed = True
+            continue
+
         if command.action == "switch_profile":
             if not switch_player_profile(command.text):
                 continue

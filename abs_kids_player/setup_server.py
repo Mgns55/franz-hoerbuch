@@ -171,7 +171,7 @@ PAGE = """<!doctype html>
       {listening_card}
     </section>
     <section class="tab-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-tab-panel="settings" hidden>
-      <h2 class="page-title">Settings</h2>
+      <h2 class="page-title">Options</h2>
       {settings_card}
       {podcasts_card}
       {language_card}
@@ -198,6 +198,7 @@ PAGE = """<!doctype html>
     <button class="mini-play" type="button" data-mini-play aria-label="Play">{icon_play}</button>
   </div>
   <nav class="dock" role="tablist" aria-label="Player sections">
+    <i class="dock-mark" aria-hidden="true"></i>
     <button class="tab-button is-active" id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab-target="overview"><span class="dock-icon">{icon_now}</span><span>Now</span></button>
     <button class="tab-button" id="tab-listening" type="button" role="tab" aria-selected="false" aria-controls="panel-listening" tabindex="-1" data-tab-target="listening"><span class="dock-icon">{icon_listening}</span><span>Listening</span></button>
     <button class="tab-button" id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1" data-tab-target="settings"><span class="dock-icon">{icon_settings}</span><span>Options</span></button>
@@ -528,6 +529,16 @@ class SetupHandler(BaseHTTPRequestHandler):
                 self.send_page(message="Unknown player command.", is_error=True)
                 return
             queue_web_player_command("seek", offset)
+            self.send_player_command_response()
+            return
+
+        if action == "seek_to":
+            try:
+                position = max(int(float(one(fields, "position"))), 0)
+            except (ValueError, OverflowError):
+                self.send_page(message="Unknown player command.", is_error=True)
+                return
+            queue_web_player_command("seek_to", position)
             self.send_player_command_response()
             return
 
@@ -1582,18 +1593,22 @@ def render_player_status_value(status: WebPlayerStatus, csrf_token: str = "") ->
     remaining = f"-{format_duration(status.duration - position)}" if status.duration > 0 else ""
     cover = cover_url(status.item_id) if has else ""
     return f"""
-    <article class="stage" data-now-playing data-has-session="{"1" if has else "0"}" data-playing="{"1" if status.is_playing else "0"}" aria-label="Currently Playing">
-      <div class="stage-backdrop" data-cover-backdrop></div>
+    <article class="stage" data-now-playing data-has-session="{"1" if has else "0"}" data-playing="{"1" if status.is_playing else "0"}" data-night="{"1" if has and status.sleep_timer else "0"}" aria-label="Currently Playing">
+      <div class="stage-bg" aria-hidden="true"><div class="stage-backdrop" data-cover-backdrop></div>{web_ui.NIGHT_SKY}</div>
+      <div class="cover-wrap">
       <div class="cover">
         <div class="cover-fallback"><img class="franz-idle" data-standby {'src="/assets/franz/standby.webp" ' if not has else ""}data-src="/assets/franz/standby.webp" alt=""><img class="franz-play" src="/assets/franz/play-dark.png" alt=""></div>
         <img data-cover alt=""{f' data-src="{cover}"' if cover else ""}>
+      </div>
+      <button class="buddy" type="button" data-buddy aria-label="Say hello to Franz"><span class="buddy-body"><img src="/assets/franz/normal-dark.png" alt="" width="280" height="245"></span><span class="buddy-z" aria-hidden="true"><i>z</i><i>z</i></span></button>
       </div>
       <p class="eyebrow" data-now-playing-chapter>{html.escape(status.chapter) if has else ""}</p>
       <h2 class="stage-title" data-now-playing-title>{title}</h2>
       <p class="stage-author" data-now-playing-author>{html.escape(status.author) if has else ""}</p>
       <p class="stage-hint{idle_hidden}" data-idle-only>Choose a book on the player with the menu knob – it shows up here.</p>
       <div class="progress{hidden_class}" data-session-only>
-        <div class="progress-track"><div class="progress-fill" data-progress-fill style="width:{progress:.2f}%"></div></div>
+        <div class="scrub"><div class="progress-track"><div class="progress-fill" data-progress-fill style="width:{progress:.2f}%"></div></div>
+        <input class="scrubber" data-scrubber type="range" min="0" max="{int(max(status.duration, 1))}" value="{int(position)}" step="1" aria-label="Position in the book"></div>
         <div class="progress-times"><span data-time-elapsed>{format_duration(position)}</span><span class="sr-only" data-now-playing-meta>{html.escape(render_time_info(status))}</span><span data-time-remaining>{remaining}</span></div>
       </div>
       <div class="transport{hidden_class}" data-session-only>
@@ -1639,7 +1654,7 @@ def render_listening_card() -> str:
             height = max(3, round(100 * seconds / peak)) if seconds > 0 else 3
             today = " is-today" if index == len(summary.daily) - 1 else ""
             bars.append(
-                f'<div class="bar{today}" title="{html.escape(day[8:10])}.{html.escape(day[5:7])}. · {format_minutes(seconds)}">'
+                f'<div class="bar{today}" data-bar title="{html.escape(day[8:10])}.{html.escape(day[5:7])}. · {format_minutes(seconds)}">'
                 f'<i style="height:{height}%;animation-delay:{index * 40}ms"></i><span>{weekday}</span></div>'
             )
         books = "".join(

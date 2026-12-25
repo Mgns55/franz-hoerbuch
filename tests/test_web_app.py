@@ -139,6 +139,13 @@ class PlayerCommandTest(unittest.TestCase):
         self.assertTrue(changed)
         self.assertEqual(playback.seeks, [130.0, 0.0])
 
+    def test_seek_to_moves_to_a_place_in_the_book(self) -> None:
+        playback = FakePlayback(make_session())
+        menu = ApplianceMenu([])
+        queue_web_player_command("seek_to", 1200)
+        handle_web_player_commands(playback, menu, 50, False)
+        self.assertEqual(playback.seeks, [1200.0])
+
     def test_seek_without_book_does_nothing(self) -> None:
         menu = ApplianceMenu([])
         playback = FakePlayback(None)
@@ -172,6 +179,8 @@ class SetupHandlerTest(unittest.TestCase):
         cases = [
             (b"action=seek&seconds=-30", (("seek", -30), {})),
             (b"action=seek&seconds=99999", (("seek", 600), {})),
+            (b"action=seek_to&position=1234", (("seek_to", 1234), {})),
+            (b"action=seek_to&position=-5", (("seek_to", 0), {})),
             (b"action=sleep_timer&choice=15", (("sleep_timer",), {"text": "15"})),
             (b"action=sleep_timer&choice=", (("sleep_timer",), {"text": ""})),
             (b"action=output&output=headphones", (("set_output",), {"text": "headphones"})),
