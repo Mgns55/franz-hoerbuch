@@ -1576,6 +1576,8 @@ def run_oled_service(
                             software_update_display_ready = mark_update_display_ready()
                         except OSError as error:
                             print(f"Software update display acknowledgement failed: {error}")
+                    # sign of life: without it the web page takes a long update for a crash
+                    publish_web_player_status(playback, software_volume, software_muted)
                     sleep_until_shutdown(shutdown, refresh_seconds)
                     continue
                 software_update_screen_visible = False

@@ -73,7 +73,7 @@ Wer einen Knopf sehr lange gedrückt hält, erlebt Franz übrigens von einer gan
 3. Installieren und neu starten:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.6/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.7/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
@@ -192,6 +192,7 @@ Die Web-App hat absichtlich kein Passwort und gehört nur ins eigene Heimnetz. W
 <details>
 <summary><b>Was bisher dazukam</b></summary>
 
+- **0.7.7**: Kein Fehlalarm „Player antwortet nicht“ mehr während langer Updates.
 - **0.7.6**: Ein durch Neustart abgebrochenes Update blockiert Franz nicht mehr.
 - **0.7.5**: Speicherleck behoben: Nach langen Hörbüchern (M4B) gibt der Player den Arbeitsspeicher wieder frei.
 - **0.7.4**: Tiefschlaf: Nach 15 Minuten Ruhe gehen Display und Ton aus, ein Knopfdruck weckt Franz (einstellbar). Der Startton entfällt.
@@ -251,7 +252,7 @@ The interface is German by default. Switch to English in the web app under *Opti
 Install on Raspberry Pi OS Lite (user `chapter`, hostname `franz`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.6/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.7/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
