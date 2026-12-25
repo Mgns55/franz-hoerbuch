@@ -18,7 +18,9 @@ from typing import Any, Callable
 from .api import AudiobookshelfClient, AudiobookshelfError, client_from_config
 from .audio_cache import AudioCache, OfflineProgressClient, shared_cache
 from .oled_art import CoverCache
+from . import franz_motion
 from .appliance_io import (
+    SCREEN_SAVER_DRIFT_FRAMES,
     AmpShutdownPin,
     InputEvent,
     Ky040Pins,
@@ -114,6 +116,7 @@ from . import easter_eggs
 
 DEFAULT_REFRESH_SECONDS = 0.14
 ANIMATION_REFRESH_SECONDS = 1 / 30       # while something glides or fades (the A-Z bar)
+FRANZ_REFRESH_SECONDS = 1 / 12           # while Franz listens along next to the clock
 DEFAULT_STATUS_REFRESH_SECONDS = 5.0
 DEFAULT_SPLASH_SECONDS = 0.5
 DEFAULT_STARTUP_NETWORK_GRACE_SECONDS = 30.0
@@ -700,15 +703,19 @@ def screen_saver_frame(
     mode: str = SCREEN_SAVER_CHAPTER,
     words: tuple[str, ...] = ("chapter",),
     brightness_percent: int = DEFAULT_SCREEN_SAVER_DIM_PERCENT,
+    activity: str = franz_motion.ASLEEP,
 ) -> ScreenSaverFrame:
     elapsed = max(0.0, now - last_input_at)
     if mode == SCREEN_SAVER_CLOCK:
+        frame_index = int(elapsed * frames_per_second)
         return ScreenSaverFrame(
-            frame_index=int(elapsed * frames_per_second),
+            # whole drift steps only: equal frames are not drawn again
+            frame_index=frame_index - frame_index % SCREEN_SAVER_DRIFT_FRAMES,
             mode=mode,
             words=(),
             clock_text=clock_screen_saver_text(),
             brightness_percent=brightness_percent,
+            franz=franz_motion.pose_at(activity, elapsed),
         )
     if mode == SCREEN_SAVER_BOOKS:
         return ScreenSaverFrame(
@@ -723,6 +730,13 @@ def screen_saver_frame(
         words=words or ("chapter",),
         brightness_percent=brightness_percent,
     )
+
+
+def franz_activity(is_playing: bool, timer_running: bool, sleeping: bool) -> str:
+    """Awake while a book plays, sleepy while the sleep timer runs, otherwise asleep."""
+    if sleeping or not is_playing:
+        return franz_motion.ASLEEP
+    return franz_motion.DROWSY if timer_running else franz_motion.PLAYING
 
 
 def clock_screen_saver_text(now: datetime | None = None) -> str:
@@ -2002,6 +2016,7 @@ def run_oled_service(
                     screen_saver_idle_seconds,
                 ) and not sleep_timer.prompt_active
                 screen_saver_active = sleep_timer.sleeping or normal_screen_saver_active
+                activity = franz_activity(playback.is_playing, manual_sleep_timer.active, sleep_timer.sleeping)
                 if screen_saver_active:
                     screen_saver_mode = runtime_config.screen_saver_mode
                     screen_saver_started_at = (
@@ -2018,6 +2033,7 @@ def run_oled_service(
                             screen_saver_mode, menu.books, screen_saver_word(runtime_config)
                         ),
                         brightness_percent=runtime_config.screen_saver_dim_percent,
+                        activity=activity,
                     )
                 display_brightness_percent = update_display_brightness(
                     display,
@@ -2034,9 +2050,14 @@ def run_oled_service(
                     )
                 )
                 animating = getattr(menu, "animating", False) and not screen_saver_visible
-                wait_for_input_or_timeout(
-                    shutdown, events, ANIMATION_REFRESH_SECONDS if animating else refresh_seconds, now
-                )
+                wait_seconds = ANIMATION_REFRESH_SECONDS if animating else refresh_seconds
+                if (
+                    screen_saver_visible
+                    and activity == franz_motion.PLAYING
+                    and runtime_config.screen_saver_mode == SCREEN_SAVER_CLOCK
+                ):
+                    wait_seconds = min(wait_seconds, FRANZ_REFRESH_SECONDS)
+                wait_for_input_or_timeout(shutdown, events, wait_seconds, now)
             except Exception:
                 print("OLED service loop error:")
                 traceback.print_exc()

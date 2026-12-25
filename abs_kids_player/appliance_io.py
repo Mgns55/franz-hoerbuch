@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from . import i18n
+from . import franz_motion, i18n
 from . import oled_art as art
 from .ssd1322_sequence import SSD1322_INIT_SEQUENCE
 from .rotary_ui import (
@@ -44,6 +44,9 @@ class ConsoleDisplay:
 
     def set_brightness(self, percent: int) -> None:
         pass
+
+
+SCREEN_SAVER_DRIFT_FRAMES = 450            # about once a minute
 
 
 class Sh1122Display:
@@ -615,11 +618,11 @@ class Sh1122Display:
 
     def draw_screen_saver(self, frame: ScreenSaverFrame) -> None:
         if frame.mode == "clock":
-            # sleeping Franz next to the time; both drift a little so nothing burns in
-            drift = (0, 6, 12, 6, 0, -6)[(frame.frame_index // 450) % 6]
-            self.paste(art.face("sleep"), 20 + drift, 1)
+            # Franz next to the time; both drift a little so nothing burns in
+            drift = (0, 6, 12, 6, 0, -6)[(frame.frame_index // SCREEN_SAVER_DRIFT_FRAMES) % 6]
+            self.paste(franz_motion.picture(frame.franz), 8 + drift, 0)
             clock_text = frame.clock_text or "--:--"
-            self.draw.text((152 + drift, 33), clock_text, font=art.font("bold", 36), fill=art.PRIMARY, anchor="mm")
+            self.draw.text((182 + drift, 33), clock_text, font=art.font("bold", 36), fill=art.PRIMARY, anchor="mm")
             return
 
         fonts = self.font_screen_saver or [self.font_top]

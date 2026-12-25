@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Union
 
+from .franz_motion import Pose
 from .config import LIBRARY_SORT_ADDED, LIBRARY_SORT_AUTHOR, LIBRARY_SORT_TITLE, valid_library_sort_mode
 from .models import Book, Chapter, PlaybackSession
 from .player_state import LastPlaybackState
@@ -124,6 +125,7 @@ class ScreenSaverFrame:
     words: tuple[str, ...] = ("chapter",)
     clock_text: str = ""
     brightness_percent: int = 15
+    franz: Pose = Pose(eyes=("closed", "closed"))    # what Franz does next to the clock
 
     @property
     def top(self) -> str:

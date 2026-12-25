@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import __version__
+from .boot_config import under_voltage_now
 from .storage import ensure_storage_directory, finalize_storage_file
 
 
@@ -248,6 +249,19 @@ def command_for_install_user(args: list[str], install_user: str) -> list[str]:
     ]
 
 
+WEAK_POWER_MESSAGE = "The power supply is too weak. Check the power supply and cable, then try again."
+
+
+def power_is_weak(checks: int = 5, sleeper: Callable[[float], None] = time.sleep) -> bool:
+    """Low voltage every time we look: writing to the SD card now could damage files."""
+    for index in range(checks):
+        if not under_voltage_now():
+            return False
+        if index < checks - 1:
+            sleeper(2.0)
+    return True
+
+
 def concise_error(error: BaseException) -> str:
     if isinstance(error, subprocess.CalledProcessError):
         detail = (error.stderr or error.stdout or "").strip().splitlines()
@@ -296,6 +310,8 @@ def install_latest_release(
         )
     )
     try:
+        if power_is_weak():
+            raise RuntimeError(WEAK_POWER_MESSAGE)
         runner(
             command_for_install_user(
                 ["git", "-C", install_dir, "fetch", "--force", "--tags", "origin"],

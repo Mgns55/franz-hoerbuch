@@ -539,6 +539,8 @@ WEB_PATTERNS: list[tuple[re.Pattern, Replacement]] = [
     (re.compile(r"^Updated successfully to (v?[\d.]+)\.?$"), r"Erfolgreich aktualisiert auf \1."),
     (re.compile(r"^Installing (v?[\d.]+)\. The player will restart when it is ready\.$"),
      r"Installiere \1. Der Player startet neu, sobald er fertig ist."),
+    (re.compile(r"^Update failed: The power supply is too weak\..*$"),
+     "Update fehlgeschlagen: Der Strom ist zu schwach. Netzteil und Kabel prüfen, dann nochmal versuchen."),
     (re.compile(r"^Update failed: (.+)$"), r"Update fehlgeschlagen: \1"),
     (re.compile(r"^Chapter Player (v?[\d.]+) is already up to date\.$"), r"Chapter Player \1 ist schon aktuell."),
     (re.compile(r"^(Playing|Paused|Muted) · (.+)$"), lambda m: f"{WEB[m.group(1)]} · {m.group(2)}"),

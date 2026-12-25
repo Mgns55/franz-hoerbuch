@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_URL="${CHAPTER_REPO_URL:-https://github.com/Mgns55/franz-hoerbuch.git}"
-RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.5.6}"
+RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.5.7}"
 INSTALL_USER="${CHAPTER_INSTALL_USER:-chapter}"
 INSTALL_DIR="${CHAPTER_INSTALL_DIR:-}"
 ASSUME_YES=0
@@ -39,6 +39,7 @@ APT_PACKAGES=(
 )
 
 SERVICES=(
+  audiobookshelf-player-boot-config.service
   audiobookshelf-player-boot-splash.service
   audiobookshelf-player-oled.service
   audiobookshelf-player-setup.service
@@ -255,42 +256,21 @@ sync_project() {
   as_install_user git -C "$INSTALL_DIR" checkout --detach "$RELEASE_REF"
 }
 
-ensure_boot_config_line() {
-  local config_path="$1"
-  local line="$2"
-  local pattern="$3"
-  if sudo_run grep -Eq "$pattern" "$config_path"; then
-    return
-  fi
-  printf '\n%s\n' "$line" | sudo_run tee -a "$config_path" >/dev/null
-}
-
 configure_spi_and_i2s() {
   log "Configuring SPI and I2S audio"
   local config_path
   config_path="$(boot_config_path)"
-  local backup_path="${config_path}.chapter-installer-$(date +%Y%m%d-%H%M%S).bak"
-  sudo_run cp "$config_path" "$backup_path"
-  log "Backed up ${config_path} to ${backup_path}"
-
-  if command -v raspi-config >/dev/null 2>&1; then
-    sudo_run raspi-config nonint do_spi 0 || warn "raspi-config could not enable SPI; adding dtparam=spi=on directly."
-  fi
-
-  if command -v raspi-config >/dev/null 2>&1; then
-    sudo_run raspi-config nonint do_i2c 0 || warn "raspi-config could not enable I2C; adding dtparam=i2c_arm=on directly."
-  fi
-
-  # The Pi's own 3.5 mm jack stays available for an optional headphone socket;
-  # /etc/asound.conf addresses the cards by name, so their order does not matter.
-  sudo_run sed -i -E 's/^[[:space:]]*#[[:space:]]*dtparam=audio=on/dtparam=audio=on/' "$config_path"
-  ensure_boot_config_line "$config_path" "dtparam=audio=on" '^[[:space:]]*dtparam=audio=on([[:space:]]|$)'
-  # HDMI audio would otherwise become sound card 0 and the amplifier card 1.
-  sudo_run sed -i -E 's/^([[:space:]]*dtoverlay=vc4-kms-v3d)[[:space:]]*$/\1,noaudio/' "$config_path"
-  ensure_boot_config_line "$config_path" "dtparam=i2c_arm=on" '^[[:space:]]*dtparam=i2c_arm=on([[:space:]]|$)'
-  ensure_boot_config_line "$config_path" "dtparam=spi=on" '^[[:space:]]*dtparam=spi=on([[:space:]]|$)'
-  ensure_boot_config_line "$config_path" "dtoverlay=max98357a" '^[[:space:]]*dtoverlay=max98357a([[:space:],]|$)'
-  ensure_boot_config_line "$config_path" "dtoverlay=i2s-mmap" '^[[:space:]]*dtoverlay=i2s-mmap([[:space:],]|$)'
+  # Writes only if something is missing, and so that a power cut cannot leave half a file
+  # (raspi-config rewrites config.txt every time, so it is not used here).
+  sudo_run bash -c 'cd "$1" && PYTHONDONTWRITEBYTECODE=1 python3 -m abs_kids_player.boot_config ensure --config "$2"' \
+    bash "$INSTALL_DIR" "$config_path"
+  # The battery board (PiSugar) is read through /dev/i2c-1.
+  local tmp
+  tmp="$(mktemp)"
+  printf 'i2c-dev\n' >"$tmp"
+  sudo_run install -d /etc/modules-load.d
+  sudo_run install -m 0644 "$tmp" /etc/modules-load.d/franz-i2c.conf
+  rm -f "$tmp"
 }
 
 install_asound_config() {
@@ -360,6 +340,7 @@ install_services() {
   local tmpdir
   tmpdir="$(mktemp -d)"
 
+  render_unit "${deploy_dir}/audiobookshelf-player-boot-config.service" "${tmpdir}/audiobookshelf-player-boot-config.service" "$home_dir"
   render_unit "${deploy_dir}/audiobookshelf-player-boot-splash.service" "${tmpdir}/audiobookshelf-player-boot-splash.service" "$home_dir"
   render_unit "${deploy_dir}/audiobookshelf-player-oled.service" "${tmpdir}/audiobookshelf-player-oled.service" "$home_dir"
   render_unit "${deploy_dir}/audiobookshelf-player-setup-system.service" "${tmpdir}/audiobookshelf-player-setup.service" "$home_dir"
@@ -367,6 +348,7 @@ install_services() {
   render_unit "${deploy_dir}/audiobookshelf-player-update.service" "${tmpdir}/audiobookshelf-player-update.service" "$home_dir"
   render_unit "${deploy_dir}/audiobookshelf-player-mqtt.service" "${tmpdir}/audiobookshelf-player-mqtt.service" "$home_dir"
 
+  sudo_run install -m 0644 "${tmpdir}/audiobookshelf-player-boot-config.service" /etc/systemd/system/
   sudo_run install -m 0644 "${tmpdir}/audiobookshelf-player-boot-splash.service" /etc/systemd/system/
   sudo_run install -m 0644 "${tmpdir}/audiobookshelf-player-oled.service" /etc/systemd/system/
   sudo_run install -m 0644 "${tmpdir}/audiobookshelf-player-setup.service" /etc/systemd/system/audiobookshelf-player-setup.service
@@ -499,6 +481,8 @@ main() {
   install_asound_config
   install_services
   verify_python_entrypoints
+  # everything on the card before anyone pulls the plug
+  sync
   maybe_reboot
 }
 

@@ -1,0 +1,17 @@
+[Unit]
+Description=Franz: check config.txt (display and sound) and repair it if needed
+RequiresMountsFor=/var/lib
+After=local-fs.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/chapter/audiobookshelf-player
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m abs_kids_player.boot_config check
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
