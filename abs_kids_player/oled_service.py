@@ -115,7 +115,7 @@ from .software_update import (
     load_update_state,
     mark_update_display_ready,
     remaining_seconds,
-    update_state_is_active,
+    update_is_running,
     update_state_path,
 )
 from .wifi import (
@@ -1545,8 +1545,8 @@ def run_oled_service(
                     if signature != update_signature:
                         update_signature = signature
                         software_update_state = load_update_state()
-                        software_update_active = update_state_is_active(software_update_state)
                         software_update_display_ready = software_update_state.display_ready
+                    software_update_active = update_is_running(software_update_state)
                 if software_update_active:
                     if deep_asleep:
                         deep_asleep = STATUS_EXTRAS["asleep"] = False

@@ -28,6 +28,7 @@ VERSION_PATTERN = re.compile(r"^v?(\d+)\.(\d+)(?:\.(\d+))?$")
 UPDATE_CHECK_TIMEOUT_SECONDS = 15
 UPDATE_INSTALL_TIMEOUT_SECONDS = 45 * 60
 STALE_UPDATE_SECONDS = 60 * 60
+UPDATE_START_GRACE_SECONDS = 60      # between the tap and the start of the service
 UPDATE_DURATION_FILENAME = "update-duration.json"
 USUAL_UPDATE_SECONDS = 120           # until this device has measured an update of its own
 
@@ -118,7 +119,7 @@ def check_for_update(
 
 def update_status_payload() -> dict:
     state = load_update_state()
-    update_is_active = update_state_is_active(state)
+    update_is_active = update_is_running(state)
     if update_is_active:
         return {
             "currentVersion": __version__,
@@ -207,6 +208,35 @@ def remember_update_duration(started_at: float) -> None:
         finalize_storage_file(path)
     except OSError as error:
         print(f"Update duration could not be saved: {error}")
+
+
+_running_answer: tuple[float, bool] = (-1e9, True)
+
+
+def update_is_running(
+    state: SoftwareUpdateState,
+    now: float | None = None,
+    runner: CommandRunner = run_command,
+    clock: Callable[[], float] = time.monotonic,
+) -> bool:
+    """The note "installing" survives a restart in the middle of an update; the update does not.
+    So after the first minute systemd is asked (at most every ten seconds)."""
+    global _running_answer
+    if not update_state_is_active(state, now):
+        return False
+    age = (time.time() if now is None else now) - state.updated_at
+    if 0 <= age < UPDATE_START_GRACE_SECONDS:
+        return True
+    asked_at, answer = _running_answer
+    if clock() - asked_at < 10:
+        return answer
+    try:
+        unit = runner(["systemctl", "show", "--property=ActiveState", "--value", UPDATE_SERVICE_NAME], timeout=5)
+        answer = unit.stdout.strip() not in ("inactive", "failed")
+    except (OSError, subprocess.SubprocessError):
+        answer = True
+    _running_answer = (clock(), answer)
+    return answer
 
 
 def update_state_path() -> Path:

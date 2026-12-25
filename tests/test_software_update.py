@@ -260,6 +260,39 @@ class SoftwareUpdateTest(unittest.TestCase):
         )
 
 
+class InterruptedUpdateTest(unittest.TestCase):
+    def ask(self, answer: str, age: float) -> bool:
+        def runner(args, **_):
+            if answer == "missing":
+                raise FileNotFoundError(args[0])
+            return subprocess.CompletedProcess(args, 0, stdout=answer + "\n")
+
+        with patch.object(software_update, "_running_answer", (-1e9, True)):
+            state = SoftwareUpdateState(phase="installing", updated_at=1000.0)
+            return software_update.update_is_running(state, now=1000.0 + age, runner=runner)
+
+    def test_restart_in_the_middle_ends_the_update_screen(self) -> None:
+        self.assertFalse(self.ask("inactive", 120))
+        self.assertFalse(self.ask("failed", 120))
+        self.assertFalse(self.ask("inactive", -300))            # the Pi's clock is behind after the start
+        self.assertTrue(self.ask("activating", 1200))           # a slow one goes on
+        self.assertTrue(self.ask("inactive", 20))               # not started yet
+        self.assertTrue(self.ask("missing", 120))
+
+    def test_systemd_is_not_asked_all_the_time(self) -> None:
+        asked = []
+
+        def runner(args, **_):
+            asked.append(args)
+            return subprocess.CompletedProcess(args, 0, stdout="activating\n")
+
+        with patch.object(software_update, "_running_answer", (-1e9, True)):
+            state = SoftwareUpdateState(phase="installing", updated_at=1000.0)
+            for second in (0, 3, 9, 11):
+                software_update.update_is_running(state, now=1200.0, runner=runner, clock=lambda: 100.0 + second)
+        self.assertEqual(len(asked), 2)
+
+
 class CountdownTest(unittest.TestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()

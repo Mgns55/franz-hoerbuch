@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_URL="${CHAPTER_REPO_URL:-https://github.com/Mgns55/franz-hoerbuch.git}"
-RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.7.5}"
+RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.7.6}"
 INSTALL_USER="${CHAPTER_INSTALL_USER:-chapter}"
 INSTALL_DIR="${CHAPTER_INSTALL_DIR:-}"
 ASSUME_YES=0
@@ -230,6 +230,8 @@ prepare_storage_directories() {
 
 install_packages() {
   log "Installing system packages"
+  # an update that was cut off by a restart may have left packages half installed
+  sudo_run dpkg --configure -a || true
   sudo_run apt-get update
   sudo_run env DEBIAN_FRONTEND=noninteractive apt-get install -y "${APT_PACKAGES[@]}"
   install_music_speaker
