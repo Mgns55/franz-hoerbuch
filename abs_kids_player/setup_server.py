@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import hmac
+import hashlib
 import html
 import shutil
 import json
@@ -128,6 +129,7 @@ COVER_CACHE_ITEMS = 6
 THUMB_WIDTH, THUMB_CACHE_ITEMS = 160, 150        # small covers of the book list, about 8 kB each
 COVER_TIMEOUT_SECONDS = 6
 _cover_cache: dict[str, tuple[bytes, str]] = {}
+_music_cover: dict[str, tuple[bytes, str]] = {}
 _thumb_cache: dict[str, tuple[bytes, str]] = {}
 _cover_lock = threading.Lock()
 _thumb_slots = threading.Semaphore(3)            # a fast scroll must not disturb the player
@@ -204,7 +206,7 @@ PAGE = """<!doctype html>
   </main>
   <div class="mini-player is-hidden" data-mini-player aria-hidden="true">
     <button class="mini-open" type="button" data-mini-open aria-label="Show now playing">
-      <span class="mini-art"><img class="mini-franz" src="/assets/franz/play-dark.png" alt=""><img data-mini-cover alt="" hidden></span>
+      <span class="mini-art"><img class="mini-franz" src="/assets/franz/play-dark.png" alt=""><img data-mini-cover alt="" hidden><img data-mini-music alt="" hidden></span>
       <span class="mini-text"><strong data-mini-title></strong><span data-mini-sub></span></span>
     </button>
     <button class="mini-play" type="button" data-mini-play aria-label="Play">{icon_play}</button>
@@ -329,6 +331,9 @@ class SetupHandler(BaseHTTPRequestHandler):
         if path == "/player/cover":
             self.send_cover()
             return
+        if path == "/player/music-cover":
+            self.send_picture(load_music_cover(load_web_player_status().music_cover))
+            return
         if path == "/player/events":
             self.send_player_events()
             return
@@ -390,7 +395,9 @@ class SetupHandler(BaseHTTPRequestHandler):
     def send_cover(self) -> None:
         item_id = parse_qs(urlparse(self.path).query).get("id", [""])[0]
         small = parse_qs(urlparse(self.path).query).get("small", [""])[0] == "1"
-        cover = load_thumbnail(item_id) if small else load_cover(item_id)
+        self.send_picture(load_thumbnail(item_id) if small else load_cover(item_id))
+
+    def send_picture(self, cover: tuple[bytes, str] | None) -> None:
         if cover is None:
             self.send_response(404)
             self.send_header("Cache-Control", "no-store")
@@ -1599,6 +1606,11 @@ def render_status_panel(
     return f"""
     {render_music_card(status)}
     {render_player_status_value(status, csrf_token)}
+    <div class="book-rest{"" if music_has_stage(status) and status.has_session else " hidden"}" data-book-rest>
+      <span class="book-art"><img src="/assets/franz/sleep-dark.png" alt=""><img class="book-cover" data-rest-cover alt=""></span>
+      <span class="row-text"><small>Your book is paused</small><strong data-rest-title>{html.escape(status.title)}</strong></span>
+      <button class="mini-play" type="button" data-rest-play aria-label="Play">{web_ui.icon("play")}</button>
+    </div>
     <button class="book-open" type="button" data-books-open aria-haspopup="dialog">
       <span class="tile-icon">{web_ui.icon("book")}</span>
       <span class="row-text"><strong>Choose a book</strong><small data-next-line{"" if status.next_id else " hidden"}><span>Up next:</span> <span data-next-title>{html.escape(status.next_title)}</span></small></span>
@@ -1694,7 +1706,7 @@ def render_player_status_value(status: WebPlayerStatus, csrf_token: str = "") ->
     remaining = f"-{format_duration(status.duration - position)}" if status.duration > 0 else ""
     cover = cover_url(status.item_id) if has else ""
     return f"""
-    <article class="stage" data-now-playing data-has-session="{"1" if has else "0"}" data-playing="{"1" if status.is_playing else "0"}" data-night="{"1" if has and status.sleep_timer else "0"}" aria-label="Currently Playing">
+    <article class="stage{" hidden" if music_has_stage(status) else ""}" data-now-playing data-has-session="{"1" if has else "0"}" data-playing="{"1" if status.is_playing else "0"}" data-night="{"1" if has and status.sleep_timer else "0"}" aria-label="Currently Playing">
       <div class="stage-bg" aria-hidden="true"><div class="stage-backdrop" data-cover-backdrop></div>{web_ui.NIGHT_SKY}</div>
       <div class="cover-wrap">
       <div class="cover">
@@ -1731,14 +1743,22 @@ def render_player_status_value(status: WebPlayerStatus, csrf_token: str = "") ->
     </article>"""
 
 
+def music_has_stage(status: WebPlayerStatus) -> bool:
+    """Music on and no book talking: then the music is what the page is about."""
+    return status.music in ("playing", "paused") and not status.is_playing
+
+
 def render_music_card(status: WebPlayerStatus) -> str:
     """Music Assistant plays on Franz: what, louder or quieter, pause."""
     playing = status.music == "playing"
     hidden = "" if status.music in ("playing", "paused") else " hidden"
+    hidden += " is-big" if music_has_stage(status) else ""
     volume = min(max(status.music_volume, 0), 100)
     return f"""
     <section class="music{hidden}" data-music data-playing="{"1" if playing else "0"}" aria-label="Music on Franz">
-      <span class="music-franz" aria-hidden="true"><img src="/assets/franz/play-dark.png" alt=""><i>♪</i><i>♫</i></span>
+      <span class="music-bg" data-music-backdrop aria-hidden="true"></span>
+      <span class="music-art" data-music-art aria-hidden="true"><img class="music-cover" data-music-cover alt="">
+      <span class="music-franz"><img src="/assets/franz/play-dark.png" alt=""><i>♪</i><i>♫</i></span></span>
       <div class="music-text"><small>Music on Franz</small><strong data-music-title>{html.escape(status.music_title) or "Music"}</strong><span data-music-artist>{html.escape(status.music_artist)}</span></div>
       <button class="play-button small" type="button" data-music-toggle aria-label="{"Pause" if playing else "Play"}">{web_ui.icon("pause" if playing else "play")}</button>
       <label class="music-volume">{web_ui.icon("vol-low")}<input class="volume-slider" data-music-volume aria-label="Music volume" type="range" min="0" max="100" value="{volume}" style="--value:{volume}%"></label>
@@ -2264,9 +2284,38 @@ def player_status_payload(status: WebPlayerStatus) -> dict:
         "musicTitle": status.music_title,
         "musicArtist": status.music_artist,
         "musicVolume": status.music_volume,
+        "musicCover": music_cover_url(status.music_cover),
         "nextId": status.next_id,
         "nextTitle": status.next_title,
     }
+
+
+def music_cover_url(address: str) -> str:
+    """The phone gets the picture from Franz: it may not reach Music Assistant (or not in this form)."""
+    return f"/player/music-cover?v={hashlib.sha1(address.encode()).hexdigest()[:12]}" if address else ""
+
+
+def load_music_cover(address: str) -> tuple[bytes, str] | None:
+    if not address.startswith(("http://", "https://")):
+        return None
+    with _cover_lock:
+        cached = _music_cover.get(address)
+    if cached is not None:
+        return cached
+    try:
+        with urllib.request.urlopen(address, timeout=COVER_TIMEOUT_SECONDS) as response:
+            body = response.read(4 * 1024 * 1024 + 1)
+            content_type = response.headers.get_content_type()
+    except Exception as error:
+        print(f"Music cover not available: {error}")
+        return None
+    # no SVG: it could carry scripts into the page's own address
+    if not body or len(body) > 4 * 1024 * 1024 or content_type not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
+        return None
+    with _cover_lock:
+        _music_cover.clear()
+        _music_cover[address] = (body, content_type)
+    return body, content_type
 
 
 def library_payload() -> dict:
@@ -2435,7 +2484,7 @@ def player_status_event_signature(payload: dict) -> str:
         "sleepTimer": payload.get("sleepTimer"),
         "chapterCount": payload.get("chapterCount"),
         "nextId": payload.get("nextId"),
-        "music": [payload.get(key) for key in ("music", "musicTitle", "musicArtist", "musicVolume")],
+        "music": [payload.get(key) for key in ("music", "musicTitle", "musicArtist", "musicVolume", "musicCover")],
     }
     return json.dumps(important, sort_keys=True, separators=(",", ":"))
 

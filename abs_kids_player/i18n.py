@@ -483,6 +483,7 @@ WEB = {
         "Such dir unten ein Buch aus oder nimm am Player den Menü-Knopf.",
     "Choose a book": "Buch aussuchen",
     "Up next:": "Danach:",
+    "Your book is paused": "Dein Buch macht Pause",
     "Back to all books": "Zurück zu allen Büchern",
     "{n} books": "{n} Bücher",
     "{n} heard": "{n} gehört",

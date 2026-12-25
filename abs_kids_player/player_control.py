@@ -45,6 +45,7 @@ class WebPlayerStatus:
     music_title: str = ""
     music_artist: str = ""
     music_volume: int = 0
+    music_cover: str = ""
     next_id: str = ""                  # the book that starts when this one has ended
     next_title: str = ""
 
@@ -101,6 +102,7 @@ def load_web_player_status() -> WebPlayerStatus:
         music_title=str(data.get("music_title", "")),
         music_artist=str(data.get("music_artist", "")),
         music_volume=clamp_int(data.get("music_volume"), 0, 100, 0),
+        music_cover=str(data.get("music_cover", "")),
         next_id=str(data.get("next_id", "")),
         next_title=str(data.get("next_title", "")),
     )

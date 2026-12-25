@@ -970,6 +970,7 @@ def web_status_for_playback(
         music_title=STATUS_EXTRAS["music"].title,
         music_artist=STATUS_EXTRAS["music"].artist,
         music_volume=STATUS_EXTRAS["music"].volume,
+        music_cover=STATUS_EXTRAS["music"].cover,
         next_id=NEXT_BOOK["id"],
         next_title=NEXT_BOOK["title"],
     )

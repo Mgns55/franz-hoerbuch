@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from abs_kids_player import i18n, music_speaker as M, oled_service, player_control, setup_server, vitals
 from abs_kids_player.appliance_io import InputEvent
@@ -265,6 +265,33 @@ class VitalsTest(unittest.TestCase):
 
 
 class PageTest(unittest.TestCase):
+    def test_music_takes_the_stage_unless_a_book_is_talking(self):
+        def page(**status):
+            status = player_control.WebPlayerStatus(**status)
+            return setup_server.render_music_card(status) + setup_server.render_player_status_value(status)
+        alone = page(music="playing")
+        self.assertIn('class="music is-big"', alone)
+        self.assertIn('class="stage hidden"', alone)
+        talking = page(music="paused", title="Buch", is_playing=True)
+        self.assertNotIn("is-big", talking)
+        self.assertIn('class="stage"', talking)
+        self.assertIn('class="stage"', page(music="ready"))
+
+    def test_music_cover(self):
+        status = {"mode": "play", "playlist_loop": [{"title": "Lied", "artwork_url": "http://ma/x.jpg"}]}
+        self.assertEqual(M.state_from_status(status, False, "").cover, "http://ma/x.jpg")
+        status["playlist_loop"][0]["artwork_url"] = "file:///etc/passwd"
+        self.assertEqual(M.state_from_status(status, False, "").cover, "")
+        self.assertIsNone(setup_server.load_music_cover("file:///etc/passwd"))
+        answer = MagicMock()
+        answer.__enter__.return_value = answer
+        answer.read.return_value = b"<svg/>"
+        answer.headers.get_content_type.return_value = "image/svg+xml"
+        with patch.object(setup_server.urllib.request, "urlopen", return_value=answer):
+            self.assertIsNone(setup_server.load_music_cover("http://ma/a"))
+            answer.headers.get_content_type.return_value = "image/jpeg"
+            self.assertEqual(setup_server.load_music_cover("http://ma/a")[1], "image/jpeg")
+
     def test_music_text_is_escaped(self):
         status = player_control.WebPlayerStatus(music="playing", music_title="<b>x</b>", music_artist="A&B")
         markup = setup_server.render_music_card(status)

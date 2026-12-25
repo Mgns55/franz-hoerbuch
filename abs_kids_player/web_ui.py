@@ -442,6 +442,42 @@ main.app-main {
 .music-text small { display: block; font-size: 13px; color: rgba(255, 255, 255, .8); }
 .music-text strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
 .music-text span { display: block; font-size: 14px; color: rgba(255, 255, 255, .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music { position: relative; isolation: isolate; overflow: hidden; }
+.music-art { position: relative; display: block; width: 84px; }
+.music-cover { display: none; }
+.music-bg { position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .8s var(--ease); background-position: center; background-size: cover; filter: blur(40px) saturate(150%) brightness(.5); transform: scale(1.4); }
+.music.has-cover .music-bg { opacity: .9; }
+.music:not(.is-big).has-cover .music-cover { display: block; width: 72px; height: 72px; margin: 0 auto; object-fit: cover; border-radius: 12px; }
+.music:not(.is-big).has-cover .music-franz { display: none; }
+/* the music is what the page is about */
+.music.is-big {
+  grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0; padding: 26px 22px 16px; text-align: center;
+  background: radial-gradient(120% 80% at 50% 0%, #6a3bb4 0%, #3a1d68 55%, #1c0f33 100%); box-shadow: 0 24px 60px rgba(40, 14, 80, .35);
+}
+.music.is-big .music-art { width: min(68vw, 270px); aspect-ratio: 1; margin: 4px auto 26px; display: grid; place-items: center; }
+.music.is-big .music-franz { width: 82%; }
+.music.is-big .music-franz img { width: 100%; filter: drop-shadow(0 14px 24px rgba(0, 0, 0, .35)); }
+.music.is-big .music-franz i { font-size: 34px; right: -4px; top: 6px; }
+.music.is-big .music-franz i + i { right: 26px; }
+.music.is-big.has-cover .music-cover { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 18px; box-shadow: 0 22px 50px rgba(0, 0, 0, .45); transition: transform .5s var(--bounce); }
+.music.is-big.has-cover[data-playing="0"] .music-cover { transform: scale(.92); }
+.music.is-big.has-cover .music-franz { position: absolute; right: -20px; bottom: -14px; width: 84px; }
+.music.is-big.has-cover .music-franz i { font-size: 22px; }
+.music.is-big .music-text { width: 100%; }
+.music.is-big .music-text small { margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--yellow); }
+.music.is-big .music-text strong { font: 700 24px/1.2 var(--font-display); letter-spacing: -0.02em; }
+.music.is-big .music-text span { margin-top: 6px; font-size: 16px; }
+.music.is-big .play-button { width: 80px; height: 80px; margin: 22px 0 14px; }
+.music.is-big .play-button .icon { width: 34px; height: 34px; }
+.music.is-big .music-volume { width: 100%; padding: 0 4px; }
+.tab-panel.is-flying > .music { animation: none; }
+.book-rest { margin-top: 16px; padding: 10px 14px 10px 12px; display: flex; align-items: center; gap: 12px; border-radius: var(--r-l); background: var(--bg-elev); box-shadow: var(--shadow-m); }
+.book-rest .book-art { width: 48px; height: 48px; }
+.book-rest .row-text { flex: 1; min-width: 0; }
+.book-rest small { display: block; font-size: 13px; color: var(--text-3); }
+.book-rest strong { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-art img[data-mini-music] { background: #3a1d68; }
+.mini-art img.is-franz { inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: contain; }
 .play-button.small { width: 52px; height: 52px; }
 .play-button.small .icon { width: 24px; height: 24px; }
 .music-volume { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; min-height: 44px; padding-left: 8px; }
@@ -1099,17 +1135,24 @@ SCRIPT = r"""
     });
   }
 
+  /* What the page is about: the music while it is on and no book is talking, else the book. */
+  function musicLeads() {
+    return Boolean(latest) && (latest.music === "playing" || latest.music === "paused") && !latest.isPlaying && !chosen;
+  }
+  function heroCover() { return musicLeads() ? $("[data-music-art]") : $(".cover"); }
+  function heroPlay() { return musicLeads() ? $("[data-music-toggle]") : $(".stage .play-button"); }
+
   /* ---------- tabs (bottom dock) ---------- */
   function tabExists(tabName) { return Boolean($('[data-tab-target="' + tabName + '"]')); }
   function activateTab(tabName, moveFocus) {
     if (!tabExists(tabName)) { tabName = "overview"; }
     var before = document.body.getAttribute("data-tab");
     var changed = started && before !== tabName;
-    var playing = Boolean(latest && latest.hasSession);
+    var playing = Boolean(latest && (latest.hasSession || musicLeads()));
     var toNow = changed && playing && tabName === "overview";
     var fromNow = changed && playing && before === "overview";
-    var coverFrom = toNow ? boxOf($(".mini-art")) : (fromNow ? boxOf($(".cover")) : null);
-    var playFrom = toNow ? boxOf($(".mini-play")) : (fromNow ? boxOf($(".play-button")) : null);
+    var coverFrom = toNow ? boxOf($(".mini-art")) : (fromNow ? boxOf(heroCover()) : null);
+    var playFrom = toNow ? boxOf($(".mini-play")) : (fromNow ? boxOf(heroPlay()) : null);
     if (coverFrom && (coverFrom.bottom < 60 || coverFrom.top > window.innerHeight)) { coverFrom = null; }   // scrolled away
     if (playFrom && (playFrom.bottom < 60 || playFrom.top > window.innerHeight)) { playFrom = null; }
     tabButtons.forEach(function (button) {
@@ -1133,8 +1176,8 @@ SCRIPT = r"""
     if (mini && (toNow || fromNow)) { mini.style.transition = "none"; }
     updateMiniPlayer();
     if (toNow) {
-      flyFrom($(".cover"), coverFrom, 420, "cubic-bezier(.25, 1.15, .4, 1)", [9, 18]);
-      flyFrom($(".play-button"), playFrom, 380, "cubic-bezier(.25, 1.15, .4, 1)");
+      flyFrom(heroCover(), coverFrom, 420, "cubic-bezier(.25, 1.15, .4, 1)", [9, 18]);
+      flyFrom(heroPlay(), playFrom, 380, "cubic-bezier(.25, 1.15, .4, 1)");
     } else if (fromNow) {
       flyFrom($(".mini-art"), coverFrom, 340, SOFT, [18, 9]);
       flyFrom($(".mini-play"), playFrom, 340, SOFT);
@@ -1274,6 +1317,8 @@ SCRIPT = r"""
     if (stage) { stage.classList.remove("has-cover"); }
     if (backdrop) { backdrop.classList.remove("is-visible"); }
     if (mini) { mini.hidden = true; }
+    var rest = $("[data-rest-cover]");
+    if (rest) { rest.classList.remove("is-loaded"); }
     if (!url) {
       if (image) { image.removeAttribute("src"); }
       return;
@@ -1285,6 +1330,8 @@ SCRIPT = r"""
       if (stage) { stage.classList.add("has-cover"); }
       if (backdrop) { backdrop.style.backgroundImage = "url('" + url + "')"; backdrop.classList.add("is-visible"); }
       if (mini) { mini.src = url; mini.hidden = false; }
+      var resting = $("[data-rest-cover]");
+      if (resting) { resting.src = url; resting.classList.add("is-loaded"); }
     };
     probe.src = url;
   }
@@ -1401,6 +1448,32 @@ SCRIPT = r"""
   var musicTouchedAt = 0;
   var musicWish = null;
   function musicActive() { return Boolean(latest) && (latest.music === "playing" || latest.music === "paused"); }
+  var musicCoverShown = "";
+  function setMusicCover(address) {
+    if (address === musicCoverShown) { return; }
+    musicCoverShown = address;
+    var card = $("[data-music]");
+    card.classList.remove("has-cover");
+    if (!address) { return; }
+    var probe = new Image();
+    probe.onload = function () {
+      if (musicCoverShown !== address) { return; }
+      $("[data-music-cover]").src = address;
+      $("[data-music-backdrop]").style.backgroundImage = "url('" + address + "')";
+      card.classList.add("has-cover");
+      updateMiniPlayer();
+    };
+    probe.src = address;
+  }
+  function toggleMusic() {
+    if (!musicActive()) { return; }
+    haptic();
+    var play = $("[data-music]").getAttribute("data-playing") !== "1";
+    musicWish = {phase: play ? "playing" : "paused", until: Date.now() + 5000};
+    applyMusic(latest);
+    updateMiniPlayer();
+    postPlayer({action: play ? "music_play" : "music_pause"});
+  }
   function applyMusic(status) {
     var card = $("[data-music]");
     if (!card) { return; }
@@ -1412,6 +1485,17 @@ SCRIPT = r"""
       move(card, [{opacity: 0, transform: "translateY(-16px) scale(.97)"}, {opacity: 1, transform: "none"}], {duration: 420, easing: SOFT});
     } else if (!active) { card.classList.add("hidden"); }
     card.setAttribute("data-playing", phase === "playing" ? "1" : "0");
+    var leads = musicLeads();
+    var stage = $("[data-now-playing]");
+    if (card.classList.contains("is-big") !== leads) {
+      card.classList.toggle("is-big", leads);
+      stage.classList.toggle("hidden", leads);
+      move(leads ? card : stage, [{opacity: 0, transform: "scale(.96)"}, {opacity: 1, transform: "none"}], {duration: 420, easing: SOFT});
+    }
+    var rest = $("[data-book-rest]");
+    rest.classList.toggle("hidden", !leads || !status.hasSession);
+    $("[data-rest-title]").textContent = status.title || "";
+    setMusicCover(status.musicCover || "");
     var name = $("[data-music-title]");
     if (name.textContent !== (status.musicTitle || T.music)) {
       name.textContent = status.musicTitle || T.music;
@@ -1431,14 +1515,10 @@ SCRIPT = r"""
   }
   if ($("[data-music]")) {
     $("[data-music-toggle]").addEventListener("click", function () {
-      if (!musicActive()) { return; }
-      haptic();
-      var play = $("[data-music]").getAttribute("data-playing") !== "1";
-      musicWish = {phase: play ? "playing" : "paused", until: Date.now() + 5000};
-      applyMusic(latest);
+      toggleMusic();
       pop($("[data-music-toggle]"), 1.08);
-      postPlayer({action: play ? "music_play" : "music_pause"});
     });
+    $("[data-rest-play]").addEventListener("click", function () { togglePlayback(); applyPlayerStatus(latest); });
     var musicTimer = null;
     $("[data-music-volume]").addEventListener("input", function () {
       var volume = this.value;
@@ -1770,9 +1850,22 @@ SCRIPT = r"""
     var mini = $("[data-mini-player]");
     if (!mini) { return; }
     var onNow = document.body.getAttribute("data-tab") === "overview";
-    var show = Boolean(latest && latest.hasSession) && !onNow;
+    var music = musicLeads();
+    var show = Boolean(latest && (latest.hasSession || music)) && !onNow;
     mini.classList.toggle("is-hidden", !show);
     mini.setAttribute("aria-hidden", show ? "false" : "true");
+    var picture = $("[data-mini-music]");
+    picture.hidden = !music;
+    if (music) {
+      var covered = $("[data-music]").classList.contains("has-cover");
+      var source = covered ? musicCoverShown : "/assets/franz/play-dark.png";
+      picture.classList.toggle("is-franz", !covered);
+      if (picture.getAttribute("src") !== source) { picture.src = source; }
+      $("[data-mini-title]").textContent = latest.musicTitle || T.music;
+      $("[data-mini-sub]").textContent = latest.musicArtist || T.musicHere;
+      setPlayIcon($("[data-mini-play]"), $("[data-music]").getAttribute("data-playing") === "1");
+      return;
+    }
     if (!latest || !latest.hasSession) { return; }
     $("[data-mini-title]").textContent = latest.title;
     $("[data-mini-sub]").textContent = latest.chapter || latest.author || "";
@@ -1800,7 +1893,7 @@ SCRIPT = r"""
     playbackForm.addEventListener("submit", function (event) { event.preventDefault(); togglePlayback(); });
   }
   var miniPlay = $("[data-mini-play]");
-  if (miniPlay) { miniPlay.addEventListener("click", togglePlayback); }
+  if (miniPlay) { miniPlay.addEventListener("click", function () { if (musicLeads()) { toggleMusic(); } else { togglePlayback(); } }); }
   $all("[data-seek]").forEach(function (button) {
     button.addEventListener("click", function () {
       if (!latest || !latest.hasSession) { return; }
@@ -2168,6 +2261,7 @@ SCRIPT_TEXTS = {
     "battery": "Battery",
     "charging": "charging",
     "music": "Music",
+    "musicHere": "Music on Franz",
     "chapter": "Chapter",
     "playingNow": "Playing now",
     "upNext": "Up next",

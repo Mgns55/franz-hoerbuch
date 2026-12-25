@@ -59,6 +59,7 @@ class MusicState:
     artist: str = ""
     volume: int = 0
     server: str = ""
+    cover: str = ""                  # address of the album picture on the server
 
     @property
     def playing(self) -> bool:
@@ -179,9 +180,12 @@ def state_from_status(status: dict, paused_here: bool, server: str) -> MusicStat
         volume = min(max(abs(int(status.get("mixer volume") or 0)), 0), 100)
     except (TypeError, ValueError):
         volume = 0
+    cover = str(item.get("artwork_url") or "")
+    if len(cover) > 1000 or not cover.startswith(("http://", "https://")):
+        cover = ""
     if phase == READY:
-        title = artist = ""
-    return MusicState(phase, title[:120], artist[:120], volume, server)
+        title = artist = cover = ""
+    return MusicState(phase, title[:120], artist[:120], volume, server, cover)
 
 
 # ------------------------------------------------------------------ the speaker
