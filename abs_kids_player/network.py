@@ -53,3 +53,14 @@ def wifi_setup_frame(
     url: str = SETUP_HOTSPOT_URL,
 ) -> WifiSetupFrame:
     return WifiSetupFrame(ssid=ssid, url=url)
+
+
+def device_display_name() -> str:
+    """'franzpro' -> 'Franz Pro', 'franz' -> 'Franz', 'chapter-kids' -> 'Chapter Kids'."""
+    name = (socket.gethostname() or "").split(".")[0].strip()
+    if not name:
+        return "Franz"
+    name = name.replace("-", " ").replace("_", " ")
+    if " " not in name and len(name) > 3 and name.lower().endswith("pro"):
+        name = name[:-3] + " pro"
+    return " ".join(part[:1].upper() + part[1:] for part in name.split())

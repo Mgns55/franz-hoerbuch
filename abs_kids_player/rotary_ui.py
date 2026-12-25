@@ -146,6 +146,24 @@ class ScreenSaverFrame:
 
 
 @dataclass(frozen=True)
+class MusicFrame:
+    """Music Assistant plays on Franz."""
+
+    title: str
+    artist: str = ""
+    playing: bool = True
+    franz: Pose = Pose()
+
+    @property
+    def top(self) -> str:
+        return self.title or "Music"
+
+    @property
+    def bottom(self) -> str:
+        return self.artist
+
+
+@dataclass(frozen=True)
 class VolumeFrame:
     percent: int
     muted: bool = False
@@ -345,6 +363,7 @@ DisplayFrame = Union[
     SplashFrame,
     ScreenSaverFrame,
     VolumeFrame,
+    MusicFrame,
     PlayingFrame,
     ChapterConfirmFrame,
     SleepConfirmFrame,

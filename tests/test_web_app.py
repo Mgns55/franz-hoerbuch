@@ -273,9 +273,9 @@ class SetupHandlerTest(unittest.TestCase):
         from abs_kids_player.setup_server import render_device_badge
 
         for hostname, expected in (("franzpro", "PRO"), ("franz", ""), ("kinderzimmer", "Kinderzimmer")):
-            with patch("abs_kids_player.setup_server.socket.gethostname", return_value=hostname):
+            with patch("abs_kids_player.network.socket.gethostname", return_value=hostname):
                 self.assertIn(expected, render_device_badge())
-        with patch("abs_kids_player.setup_server.socket.gethostname", return_value="franz"):
+        with patch("abs_kids_player.network.socket.gethostname", return_value="franz"):
             self.assertEqual(render_device_badge(), "")
 
     def test_missing_cover_is_a_quiet_404(self) -> None:
@@ -297,7 +297,7 @@ class SetupHandlerTest(unittest.TestCase):
 class LookTest(unittest.TestCase):
     def test_device_name_reads_like_the_device(self) -> None:
         for hostname, expected in (("franzpro", "Franz Pro"), ("franz", "Franz"), ("chapter-kids", "Chapter Kids")):
-            with patch("abs_kids_player.setup_server.socket.gethostname", return_value=hostname):
+            with patch("abs_kids_player.network.socket.gethostname", return_value=hostname):
                 self.assertEqual(device_display_name(), expected)
 
     def test_compact_minutes_fit_a_tile(self) -> None:

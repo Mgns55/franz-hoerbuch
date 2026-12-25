@@ -26,6 +26,7 @@ from .rotary_ui import (
     StartupResumeFrame,
     ProblemFrame,
     TwoLineFrame,
+    MusicFrame,
     VolumeFrame,
     WifiSetupFrame,
 )
@@ -194,6 +195,8 @@ class Sh1122Display:
             cover_screen = True
         elif isinstance(frame, VolumeFrame):
             self.draw_volume(frame)
+        elif isinstance(frame, MusicFrame):
+            self.draw_music(frame)
         elif isinstance(frame, PlayingFrame):
             self.draw_playing(frame)
             cover_screen = True
@@ -575,6 +578,23 @@ class Sh1122Display:
         self.text(self.width / 2, 10, self.fitted(frame.top, art.font("bold", 14), 250), art.font("bold", 14), anchor="ma")
         self.text(self.width / 2, 38, self.fitted(frame.bottom, art.font("regular", 13), 250),
                   art.font("regular", 13), art.SECONDARY, "ma")
+
+    def draw_music(self, frame: MusicFrame) -> None:
+        """Franz sings along; next to him what is playing."""
+        self.paste(franz_motion.picture(frame.franz), 0, 0)
+        x, width = 104, self.width - 108
+        bold, small = art.font("bold", 15), art.font("regular", 13)
+        first, second = art.wrap_two(oled_safe_text(frame.title), bold, width) if frame.title else ("", "")
+        full = bool(second and frame.artist and frame.playing)      # three lines need the whole height
+        if not full:
+            self.paste(art.icon("play" if frame.playing else "pause", 12, art.SECONDARY), x, 3)
+            self.text(x + 16, 2, "Music" if frame.playing else "Pause", art.font("bold", 11), art.SECONDARY)
+        y = 2 if full else 19
+        self.draw.text((x, y), first, font=bold, fill=art.PRIMARY)
+        if second:
+            self.draw.text((x, y + 18), second, font=bold, fill=art.PRIMARY)
+        if frame.artist and (full or not second):
+            self.text(x, 41, self.fitted(frame.artist, small, width), small, art.SECONDARY)
 
     def draw_problem(self, frame: ProblemFrame) -> None:
         """Franz's face, what is wrong in his words, and the web address for the details."""

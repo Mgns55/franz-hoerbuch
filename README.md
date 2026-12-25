@@ -73,7 +73,7 @@ Wer einen Knopf sehr lange gedrückt hält, erlebt Franz übrigens von einer gan
 3. Installieren und neu starten:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.9/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.6.0/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
@@ -156,6 +156,17 @@ Hell oder dunkel folgt dem Handy. Alle Einstellungen speichern sofort.
 - **Bluetooth-Lautsprecher** lassen sich am Gerät koppeln, Bluetooth ist abschaltbar.
 - **Deutsch oder Englisch**: In den Optionen unter „Sprache · Language“. Die Wahl gilt sofort für Display, Sprachnavigation, Web-App und Home Assistant.
 
+## Music Assistant
+
+Franz kann nebenbei ein Lautsprecher für Music Assistant sein. Im Leerlauf kostet das fast nichts: Es läuft nur das kleine Programm `squeezelite` (rund 30 MB Speicher).
+
+1. In Music Assistant unter *Einstellungen → Anbieter* den Player-Anbieter **Squeezelite** hinzufügen.
+2. In der Web-App von Franz unter *Verbindung → Musik* den Schalter **Lautsprecher für Music Assistant** einschalten.
+
+Kurz darauf erscheint Franz dort als Player. Es ist immer nur eines zu hören: Wer zuletzt startet, gewinnt. Nach einer kurzen Durchsage läuft das Hörbuch von selbst weiter. Während Musik läuft, regelt der rechte Knopf ihre Lautstärke, ein Druck auf den linken pausiert, Drehen führt zurück zu den Büchern.
+
+Findet Franz den Server nicht: Beide müssen im selben Netz sein, Music Assistant braucht im Docker-Container das Host-Netzwerk, und die Ports 3483 und 9000 dürfen dort nicht belegt sein (Port 9000 lässt sich beim Anbieter Squeezelite ändern, Franz merkt das selbst).
+
 ## Home Assistant
 
 <img src="docs/assets/franz/thinking.png" alt="Franz denkt nach" width="110" align="right">
@@ -181,6 +192,7 @@ Die Web-App hat absichtlich kein Passwort und gehört nur ins eigene Heimnetz. W
 <details>
 <summary><b>Was bisher dazukam</b></summary>
 
+- **0.6.0**: Franz ist auf Wunsch ein Lautsprecher für Music Assistant; Kapitelliste in der Web-App, ein Tipp springt hin.
 - **0.5.9**: Die Web-App bewegt sich: Cover und Play-Knopf fliegen zwischen Mini-Player und Bühne, Franz sitzt auf dem Cover und hört mit; im Buch lässt sich jetzt spulen.
 - **0.5.8**: Klemmt etwas, sagt Franz es kindgerecht auf dem Display; die Web-App erklärt den Fehler und was hilft.
 - **0.5.7**: Franz hört im Ruhebild sichtbar mit (singt, staunt, zwinkert, gähnt); eine beschädigte Startdatei (`config.txt`) repariert sich beim Einschalten selbst.
@@ -230,7 +242,7 @@ The interface is German by default. Switch to English in the web app under *Opti
 Install on Raspberry Pi OS Lite (user `chapter`, hostname `franz`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.5.9/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.6.0/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 

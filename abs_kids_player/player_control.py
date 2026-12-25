@@ -16,6 +16,7 @@ from .storage import ensure_storage_directory, finalize_storage_file
 STATE_DIR = Path.home() / ".local" / "state" / "abs-kids-player"
 STATUS_PATH = STATE_DIR / "web-player-status.json"
 COMMANDS_PATH = STATE_DIR / "web-player-commands.json"
+CHAPTERS_NAME = "web-player-chapters.json"
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,11 @@ class WebPlayerStatus:
     item_id: str = ""                  # Audiobookshelf library item, for the cover picture
     sleep_timer: str = ""              # "", "15", "30" or "chapter"
     sleep_remaining: int = 0           # seconds left on a 15/30 minute timer
+    chapter_count: int = 0             # the list itself is in a file of its own, written once per book
+    music: str = "off"                 # what music_speaker.MusicState.phase says
+    music_title: str = ""
+    music_artist: str = ""
+    music_volume: int = 0
 
     @property
     def has_session(self) -> bool:
@@ -87,7 +93,33 @@ def load_web_player_status() -> WebPlayerStatus:
         item_id=str(data.get("item_id", "")),
         sleep_timer=str(data.get("sleep_timer", "")) if data.get("sleep_timer") in ("15", "30", "chapter") else "",
         sleep_remaining=clamp_int(data.get("sleep_remaining"), 0, 24 * 3600, 0),
+        chapter_count=clamp_int(data.get("chapter_count"), 0, 100_000, 0),
+        music=str(data.get("music", "off")),
+        music_title=str(data.get("music_title", "")),
+        music_artist=str(data.get("music_artist", "")),
+        music_volume=clamp_int(data.get("music_volume"), 0, 100, 0),
     )
+
+
+def save_web_player_chapters(item_id: str, chapters: list[Any]) -> None:
+    path = status_path().with_name(CHAPTERS_NAME)
+    ensure_storage_directory(path.parent)
+    data = {
+        "itemId": item_id,
+        "chapters": [{"title": chapter.title, "start": chapter.start, "end": chapter.end} for chapter in chapters],
+    }
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    finalize_storage_file(temporary)
+    os.replace(temporary, path)
+
+
+def load_web_player_chapters() -> dict[str, Any]:
+    try:
+        data = json.loads(status_path().with_name(CHAPTERS_NAME).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        data = None
+    return data if isinstance(data, dict) and isinstance(data.get("chapters"), list) else {"itemId": "", "chapters": []}
 
 
 def queue_web_player_command(action: str, value: int | None = None, text: str = "") -> WebPlayerCommand:

@@ -43,6 +43,7 @@ PLAYING_SCENES = (
     ("listen", 9.0), ("sing", 8.0), ("look", 6.0), ("wow", 3.5), ("listen", 7.0),
     ("star", 4.0), ("wink", 2.5), ("sing", 8.0), ("dream", 5.0),
 )
+FIRST_SONG_SECONDS = 9.2                          # start at the first "sing"
 PLAYING_CYCLE = sum(seconds for _name, seconds in PLAYING_SCENES)
 
 

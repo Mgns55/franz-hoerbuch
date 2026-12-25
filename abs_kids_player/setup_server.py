@@ -7,7 +7,6 @@ import shutil
 import json
 import re
 import secrets
-import socket
 import urllib.request
 import subprocess
 import threading
@@ -62,7 +61,13 @@ from .config import (
 )
 from .library_cache import clear_cached_books
 from .player_state import clear_last_playback
-from .player_control import WebPlayerStatus, load_web_player_status, queue_web_player_command
+from .network import device_display_name
+from .player_control import (
+    WebPlayerStatus,
+    load_web_player_chapters,
+    load_web_player_status,
+    queue_web_player_command,
+)
 from .podcast import PodcastError, resolve_podcast_config
 from .software_update import (
     UPDATE_SERVICE_NAME,
@@ -183,6 +188,7 @@ PAGE = """<!doctype html>
       {audiobookshelf_card}
       {profiles_card}
       {mqtt_card}
+      {music_speaker_card}
       {bluetooth_card}
     </section>
     <section class="tab-panel" id="panel-system" role="tabpanel" aria-labelledby="tab-system" data-tab-panel="system" hidden>
@@ -205,6 +211,10 @@ PAGE = """<!doctype html>
     <button class="tab-button" id="tab-connections" type="button" role="tab" aria-selected="false" aria-controls="panel-connections" tabindex="-1" data-tab-target="connections"><span class="dock-icon">{icon_connections}</span><span>Connect</span></button>
     <button class="tab-button" id="tab-system" type="button" role="tab" aria-selected="false" aria-controls="panel-system" tabindex="-1" data-tab-target="system"><span class="dock-icon">{icon_system}</span><span>System</span></button>
   </nav>
+  <dialog class="sheet" data-chapters aria-labelledby="chapters-title">
+    <div class="sheet-head"><h2 id="chapters-title">Chapters</h2><button class="btn secondary small" type="button" data-chapters-close>Done</button></div>
+    <ol class="chapter-list" data-chapter-list></ol>
+  </dialog>
   <div class="toast" data-toast role="status" aria-live="polite">{icon_check}<span></span></div>
   <template id="icon-play">{icon_play}</template>
   <template id="icon-pause">{icon_pause}</template>
@@ -314,6 +324,9 @@ class SetupHandler(BaseHTTPRequestHandler):
         if path == "/player/status":
             self.send_player_status_json()
             return
+        if path == "/player/chapters":
+            self.send_json(load_web_player_chapters())
+            return
         if path == "/problems":
             self.send_bytes(problems.render_problems().encode("utf-8"), "text/html; charset=utf-8")
             return
@@ -386,6 +399,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             "/settings/group-series": self.handle_group_series_setting_post,
             "/settings/hide-finished": self.handle_hide_finished_setting_post,
             "/settings/amp-idle": self.handle_amp_idle_setting_post,
+            "/settings/music-speaker": self.handle_music_speaker_setting_post,
             "/settings/headphones": self.handle_headphones_setting_post,
             "/settings/mqtt": self.handle_mqtt_setting_post,
             "/profiles/activate": self.handle_profile_activate_post,
@@ -512,6 +526,31 @@ class SetupHandler(BaseHTTPRequestHandler):
             self.send_player_command_response()
             return
 
+        if action in {"music_play", "music_pause"}:
+            queue_web_player_command(action)
+            self.send_player_command_response()
+            return
+
+        if action == "music_volume":
+            try:
+                volume = min(max(int(one(fields, "volume")), 0), 100)
+            except ValueError:
+                self.send_page(message="Volume must be between 0 and 100.", is_error=True)
+                return
+            queue_web_player_command("music_volume", volume)
+            self.send_player_command_response()
+            return
+
+        if action == "chapter":
+            try:
+                index = max(int(one(fields, "index")), 0)
+            except ValueError:
+                self.send_page(message="Unknown player command.", is_error=True)
+                return
+            queue_web_player_command("chapter", index, text=one(fields, "item"))
+            self.send_player_command_response()
+            return
+
         if action == "volume":
             try:
                 volume = min(max(int(one(fields, "volume")), 0), 100)
@@ -627,6 +666,13 @@ class SetupHandler(BaseHTTPRequestHandler):
         if fields is None:
             return
         save_config(replace(load_config(), amp_idle_off=one(fields, "enabled") == "1"))
+        self.redirect_home()
+
+    def handle_music_speaker_setting_post(self) -> None:
+        fields = self.post_fields()
+        if fields is None:
+            return
+        save_config(replace(load_config(), music_speaker_enabled=one(fields, "enabled") == "1"))
         self.redirect_home()
 
     def handle_mqtt_setting_post(self) -> None:
@@ -842,6 +888,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             ),
             profiles_card=render_profiles_card(config, csrf_token),
             mqtt_card=render_mqtt_card(config, csrf_token),
+            music_speaker_card=render_music_speaker_card(config, player_status, csrf_token),
             bluetooth_card=render_bluetooth_card(config, bt_state, csrf_token),
             wifi_card=render_wifi_card(wifi, csrf_token),
             system_card=render_system_card(csrf_token, config),
@@ -1526,8 +1573,9 @@ def render_status_panel(
         for icon_name, color, label, state, value in tiles
     )
     return f"""
+    {render_music_card(status)}
     {render_player_status_value(status, csrf_token)}
-    <div class="quick" data-session-only>
+    <div class="quick{"" if status.has_session or status.music in ("playing", "paused") else " hidden"}" data-listening-only>
       <div class="quick-card">
         <div class="quick-head"><span class="tile-icon night">{web_ui.icon("moon")}</span><strong>Night timer</strong><span class="meta" data-sleep-meta></span></div>
         <div class="chips">
@@ -1602,7 +1650,7 @@ def render_player_status_value(status: WebPlayerStatus, csrf_token: str = "") ->
       </div>
       <button class="buddy" type="button" data-buddy aria-label="Say hello to Franz"><span class="buddy-body"><img src="/assets/franz/normal-dark.png" alt="" width="280" height="245"></span><span class="buddy-z" aria-hidden="true"><i>z</i><i>z</i></span></button>
       </div>
-      <p class="eyebrow" data-now-playing-chapter>{html.escape(status.chapter) if has else ""}</p>
+      <button class="eyebrow chapter-open" type="button" data-chapters-open aria-haspopup="dialog"{"" if has and status.chapter_count > 1 else " disabled"}><span data-now-playing-chapter>{html.escape(status.chapter) if has else ""}</span>{web_ui.icon("chevron")}</button>
       <h2 class="stage-title" data-now-playing-title>{title}</h2>
       <p class="stage-author" data-now-playing-author>{html.escape(status.author) if has else ""}</p>
       <p class="stage-hint{idle_hidden}" data-idle-only>Choose a book on the player with the menu knob – it shows up here.</p>
@@ -1628,6 +1676,20 @@ def render_player_status_value(status: WebPlayerStatus, csrf_token: str = "") ->
         <div class="volume-percent" data-volume-percent>{volume}%</div>
       </form>
     </article>"""
+
+
+def render_music_card(status: WebPlayerStatus) -> str:
+    """Music Assistant plays on Franz: what, louder or quieter, pause."""
+    playing = status.music == "playing"
+    hidden = "" if status.music in ("playing", "paused") else " hidden"
+    volume = min(max(status.music_volume, 0), 100)
+    return f"""
+    <section class="music{hidden}" data-music data-playing="{"1" if playing else "0"}" aria-label="Music on Franz">
+      <span class="music-franz" aria-hidden="true"><img src="/assets/franz/play-dark.png" alt=""><i>♪</i><i>♫</i></span>
+      <div class="music-text"><small>Music on Franz</small><strong data-music-title>{html.escape(status.music_title) or "Music"}</strong><span data-music-artist>{html.escape(status.music_artist)}</span></div>
+      <button class="play-button small" type="button" data-music-toggle aria-label="{"Pause" if playing else "Play"}">{web_ui.icon("pause" if playing else "play")}</button>
+      <label class="music-volume">{web_ui.icon("vol-low")}<input class="volume-slider" data-music-volume aria-label="Music volume" type="range" min="0" max="100" value="{volume}" style="--value:{volume}%"></label>
+    </section>"""
 
 
 def render_listening_card() -> str:
@@ -1965,6 +2027,30 @@ def render_mqtt_card(config: AppConfig, csrf_token: str = "") -> str:
     <style>.checkbox-label {{ display: flex; gap: 10px; align-items: center; color: var(--text); font-size: 16px; font-weight: 500; }} .checkbox-label input {{ width: 20px; height: 20px; accent-color: var(--purple); margin: 0; }}</style>"""
 
 
+MUSIC_PHASES = {
+    "off": "Off",
+    "missing": "Not installed yet – please update the player once more",
+    "searching": "Looking for Music Assistant …",
+    "ready": "Connected",
+    "playing": "Music is playing",
+    "paused": "Music is paused",
+    "bluetooth": "Off while Bluetooth is connected",
+}
+
+
+def render_music_speaker_card(config: AppConfig, status: WebPlayerStatus, csrf_token: str = "") -> str:
+    phase = status.music if config.music_speaker_enabled else "off"
+    state = MUSIC_PHASES.get(phase, "Off")
+    toggle = render_toggle("/settings/music-speaker", config.music_speaker_enabled, "Loudspeaker for Music Assistant",
+                           render_csrf_input(csrf_token))
+    return f"""
+    <h3 class="section-label">Music</h3>
+    <div class="group">
+      {render_row("speaker", "yellow", "Loudspeaker for Music Assistant", toggle, state, " data-music-phase")}
+    </div>
+    <p class="section-foot">Franz appears as a player in Music Assistant. It needs the player provider “Squeezelite” there.</p>"""
+
+
 def render_bluetooth_card(config: AppConfig, bt_status: tuple[bool, str], csrf_token: str = "") -> str:
     bt_ok, bt_message = bt_status
     sub = render_bluetooth_status_value(bt_message) if config.bluetooth_enabled else "Off"
@@ -2074,7 +2160,8 @@ def audiobookshelf_summary(config: AppConfig, abs_status: tuple[bool, str]) -> s
 
 
 def ui_texts_json() -> str:
-    texts = {key: i18n.web_text(value) for key, value in web_ui.SCRIPT_TEXTS.items()}
+    texts: dict = {key: i18n.web_text(value) for key, value in web_ui.SCRIPT_TEXTS.items()}
+    texts["musicPhases"] = {phase: i18n.web_text(text) for phase, text in MUSIC_PHASES.items()}
     return script_json(texts)
 
 
@@ -2115,6 +2202,11 @@ def player_status_payload(status: WebPlayerStatus) -> dict:
         "headphonesAvailable": status.headphones_available,
         "sleepTimer": status.sleep_timer,
         "sleepRemaining": status.sleep_remaining,
+        "chapterCount": status.chapter_count,
+        "music": status.music,
+        "musicTitle": status.music_title,
+        "musicArtist": status.music_artist,
+        "musicVolume": status.music_volume,
     }
 
 
@@ -2149,17 +2241,6 @@ def load_cover(item_id: str) -> tuple[bytes, str] | None:
             _cover_cache.pop(next(iter(_cover_cache)))
         _cover_cache[item_id] = (body, content_type)
     return body, content_type
-
-
-def device_display_name() -> str:
-    """'franzpro' -> 'Franz Pro', 'franz' -> 'Franz', 'chapter-kids' -> 'Chapter Kids'."""
-    name = (socket.gethostname() or "").split(".")[0].strip()
-    if not name:
-        return "Franz"
-    name = name.replace("-", " ").replace("_", " ")
-    if " " not in name and len(name) > 3 and name.lower().endswith("pro"):
-        name = name[:-3] + " pro"
-    return " ".join(part[:1].upper() + part[1:] for part in name.split())
 
 
 def render_startup_images() -> str:
@@ -2259,6 +2340,8 @@ def player_status_event_signature(payload: dict) -> str:
         "profile": payload.get("profile"),
         "output": payload.get("output"),
         "sleepTimer": payload.get("sleepTimer"),
+        "chapterCount": payload.get("chapterCount"),
+        "music": [payload.get(key) for key in ("music", "musicTitle", "musicArtist", "musicVolume")],
     }
     return json.dumps(important, sort_keys=True, separators=(",", ":"))
 

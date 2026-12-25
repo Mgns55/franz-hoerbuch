@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_URL="${CHAPTER_REPO_URL:-https://github.com/Mgns55/franz-hoerbuch.git}"
-RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.5.9}"
+RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.6.0}"
 INSTALL_USER="${CHAPTER_INSTALL_USER:-chapter}"
 INSTALL_DIR="${CHAPTER_INSTALL_DIR:-}"
 ASSUME_YES=0
@@ -232,6 +232,7 @@ install_packages() {
   log "Installing system packages"
   sudo_run apt-get update
   sudo_run env DEBIAN_FRONTEND=noninteractive apt-get install -y "${APT_PACKAGES[@]}"
+  install_music_speaker
 }
 
 sync_project() {
@@ -271,6 +272,15 @@ configure_spi_and_i2s() {
   sudo_run install -d /etc/modules-load.d
   sudo_run install -m 0644 "$tmp" /etc/modules-load.d/franz-i2c.conf
   rm -f "$tmp"
+}
+
+install_music_speaker() {
+  # The sound part of "Loudspeaker for Music Assistant". The player starts it itself, and only
+  # when it is switched on in the web app - so the package's own service must never run.
+  log "Installing the loudspeaker for Music Assistant"
+  sudo_run systemctl mask squeezelite.service || true
+  sudo_run env DEBIAN_FRONTEND=noninteractive apt-get install -y squeezelite \
+    || warn "squeezelite could not be installed; everything else works without it."
 }
 
 install_asound_config() {

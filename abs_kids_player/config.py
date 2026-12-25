@@ -94,6 +94,7 @@ class AppConfig:
     screen_saver_word: str = ""
     hide_finished: bool = False
     display_brightness_percent: int = 100            # 20 (night) ... 100 (as delivered)
+    music_speaker_enabled: bool = False              # a loudspeaker for Music Assistant (squeezelite)
     language: str = ""                               # "de", "en" or "" (follow CHAPTER_LANGUAGE)
 
     @property
@@ -143,6 +144,7 @@ def load_config() -> AppConfig:
         screen_saver_word=valid_screen_saver_word(data.get("screen_saver_word")),
         hide_finished=bool(data.get("hide_finished", False)),
         display_brightness_percent=valid_display_brightness_percent(data.get("display_brightness_percent")),
+        music_speaker_enabled=bool(data.get("music_speaker_enabled", False)),
         language=valid_language(data.get("language")),
     )
 

@@ -68,11 +68,13 @@ from .config import (
 )
 from .library_cache import load_cached_books, save_cached_books
 from .models import Book
-from .network import get_lan_ip
+from .music_speaker import MusicAndBook, MusicSpeaker, MusicState
+from .network import device_display_name, get_lan_ip
 from .player_control import (
     WebPlayerStatus,
     consume_web_player_commands,
     queue_web_player_command,
+    save_web_player_chapters,
     save_web_player_status,
 )
 from .player_state import clear_last_playback, load_player_state, save_last_playback
@@ -90,6 +92,7 @@ from .rotary_ui import (
     DisplayFrame,
     HomeFrame,
     MenuCommand,
+    MusicFrame,
     ProblemFrame,
     ScreenSaverFrame,
     SplashFrame,
@@ -118,6 +121,7 @@ from . import easter_eggs
 DEFAULT_REFRESH_SECONDS = 0.14
 ANIMATION_REFRESH_SECONDS = 1 / 30       # while something glides or fades (the A-Z bar)
 PROBLEM_SECONDS = 15.0                   # long enough to fetch a grown-up
+MUSIC_BROWSE_SECONDS = 15.0               # looking for a book while music plays
 FRANZ_REFRESH_SECONDS = 1 / 12           # while Franz listens along next to the clock
 DEFAULT_STATUS_REFRESH_SECONDS = 5.0
 DEFAULT_SPLASH_SECONDS = 0.5
@@ -274,7 +278,11 @@ class ManualSleepTimer:
     def active(self) -> bool:
         return bool(self.choice)
 
-    def set(self, choice: str, session: Any, current_time: float) -> None:
+    def set(self, choice: str, session: Any, current_time: float, music: bool = False) -> None:
+        if session is None and music and choice in ("15", "30"):      # only music is playing
+            self.clear()
+            self.choice, self.remaining_seconds = choice, int(choice) * 60.0
+            return
         if choice not in ("15", "30", "chapter") or session is None:
             self.clear()
             return
@@ -295,7 +303,7 @@ class ManualSleepTimer:
         """True once when the timer runs out; counts only time actually listened."""
         if not self.active:
             return False
-        if session is None or (session.id or session.library_item_id) != self.session_id:
+        if self.session_id and (session is None or (session.id or session.library_item_id) != self.session_id):
             self.clear()                 # another book or playback stopped
             return False
         if not is_playing:
@@ -398,6 +406,7 @@ PROFILE_SWITCH_FRAME = TwoLineFrame("Switching profile", "Please wait")
 
 # Extra fields for the web/MQTT status that the playback object does not know.
 STATUS_EXTRAS: dict = {
+    "music": MusicState(),
     "battery_percent": -1, "charging": False, "profile": "", "profiles": (),
     "output": "speaker", "headphones_available": False,
     "sleep_timer": "", "sleep_remaining": 0,
@@ -409,6 +418,7 @@ EASTER_EGG_FRAMES = {
 EASTER_EGG_FACE_SECONDS = 3.5
 # Nacht-Timer chosen on the setup page: None = nothing pending, "" = off, "15" / "30" / "chapter"
 PENDING_SLEEP_REQUEST: dict = {"value": None}
+PENDING_MUSIC: list[tuple[str, int | None]] = []       # from the web page: (action, value)
 WEB_SEEK_LIMIT_SECONDS = 600
 # "speaker" / "headphones" requested from the setup page or Home Assistant, handled by the main loop
 PENDING_OUTPUT_REQUEST: dict = {"value": ""}
@@ -952,6 +962,10 @@ def web_status_for_playback(
         headphones_available=STATUS_EXTRAS["headphones_available"],
         sleep_timer=STATUS_EXTRAS["sleep_timer"],
         sleep_remaining=STATUS_EXTRAS["sleep_remaining"],
+        music=STATUS_EXTRAS["music"].phase,
+        music_title=STATUS_EXTRAS["music"].title,
+        music_artist=STATUS_EXTRAS["music"].artist,
+        music_volume=STATUS_EXTRAS["music"].volume,
     )
     if playback.session is None:
         return WebPlayerStatus(volume_percent=volume_percent, muted=muted or volume_percent <= 0, **extras)
@@ -965,6 +979,7 @@ def web_status_for_playback(
         muted=muted or volume_percent <= 0,
         chapter=current_chapter_title(playback),
         item_id=str(getattr(playback.session, "library_item_id", "") or ""),
+        chapter_count=len(getattr(playback.session, "chapters", None) or []),
         **extras,
     )
 
@@ -972,6 +987,7 @@ def web_status_for_playback(
 WEB_STATUS_MIN_WRITE_SECONDS = 2.0
 _last_web_status: WebPlayerStatus | None = None
 _last_web_status_written_at = 0.0
+_last_web_chapters: tuple | None = None
 
 
 def publish_web_player_status(
@@ -986,7 +1002,7 @@ def publish_web_player_status(
     the SD card and the single CPU core busy. Write at once when something other
     than the play position changed, otherwise at most every two seconds.
     """
-    global _last_web_status, _last_web_status_written_at
+    global _last_web_status, _last_web_status_written_at, _last_web_chapters
     status = web_status_for_playback(playback, volume_percent, muted)
     now = time.monotonic()
     previous = _last_web_status
@@ -1000,6 +1016,10 @@ def publish_web_player_status(
         and now - _last_web_status_written_at < WEB_STATUS_MIN_WRITE_SECONDS
     ):
         return
+    chapters_key = (status.item_id, status.chapter_count, status.duration)
+    if status.item_id and chapters_key != _last_web_chapters:
+        save_web_player_chapters(status.item_id, list(getattr(playback.session, "chapters", None) or []))
+        _last_web_chapters = chapters_key
     save_web_player_status(status)
     _last_web_status = status
     _last_web_status_written_at = now
@@ -1050,6 +1070,29 @@ def handle_web_player_commands(
                 playback.seek_global(max(command.value, 0))       # ends at the length of the book
                 menu.update_playback(playback.current_time, playback.is_playing)
                 changed = True
+            continue
+
+        if command.action == "chapter" and command.value is not None:
+            session = playback.session
+            chapters = getattr(session, "chapters", None) or []
+            # the list on the phone may still be the one of the book before
+            if (
+                session is not None
+                and command.text == session.library_item_id
+                and 0 <= command.value < len(chapters)
+            ):
+                playback.seek_global(chapters[command.value].start)
+                if not playback.is_playing:
+                    if volume_percent <= 0:
+                        volume_percent = DEFAULT_UNMUTE_VOLUME_PERCENT
+                    muted = False
+                    playback.resume(sync=False, percent=volume_percent, muted=muted)
+                menu.update_playback(playback.current_time, playback.is_playing)
+                changed = True
+            continue
+
+        if command.action in ("music_play", "music_pause", "music_volume"):
+            PENDING_MUSIC.append((command.action, command.value))
             continue
 
         if command.action == "switch_profile":
@@ -1115,6 +1158,35 @@ def handle_web_player_commands(
                 playback.set_volume_state(volume_percent, muted)
             changed = True
     return volume_percent, muted, changed, refresh_library
+
+
+def take_music_input(
+    events: Any, speaker: MusicSpeaker, both: MusicAndBook, book_playing: bool, now: float
+) -> tuple[DisplayFrame | bool | None, queue.SimpleQueue]:
+    """While music is heard the right knob is its volume. While it is on the display a press
+    pauses it, and a turn of the left knob leads back to the books (the music goes on)."""
+    seen: DisplayFrame | bool | None = None
+    others: queue.SimpleQueue[InputEvent] = queue.SimpleQueue()
+    while True:
+        try:
+            event = events.get_nowait()
+        except queue.Empty:
+            return seen, others
+        music = speaker.state
+        in_front = both.in_front(now, music, book_playing)
+        if event.name == "volume" and (music.playing or in_front):
+            seen = VolumeFrame(speaker.change_volume(event.steps * VOLUME_STEP_PERCENT))
+        elif event.name == "volume_click" and (music.playing or in_front):
+            speaker.toggle()
+            seen = seen or True
+        elif event.name == "nav_click" and in_front:
+            speaker.toggle()
+            seen = seen or True
+        elif event.name == "nav" and in_front:
+            both.browsing_until = now + MUSIC_BROWSE_SECONDS
+            seen = seen or True
+        else:
+            others.put(event)
 
 
 class WakingInputQueue:
@@ -1234,6 +1306,8 @@ def run_oled_service(
     announcer = SpokenNavigationFeedback(playback.set_spoken_navigation_ducked)
     battery_monitor = BatteryMonitor()
     battery_monitor.detect_once()        # once at start; without a PiSugar never asked again
+    music_speaker = MusicSpeaker(device_display_name())
+    music_and_book = MusicAndBook()
     battery_shutdown_at = 0.0
     amp_pin_failed = False
     last_sound_at = time.monotonic()
@@ -1374,6 +1448,7 @@ def run_oled_service(
                         software_update_active = update_state_is_active(software_update_state)
                         software_update_display_ready = software_update_state.display_ready
                 if software_update_active:
+                    music_speaker.configure(False)
                     drain_input_events(events)
                     spoken_navigation.cancel()
                     screen_saver_visible = False
@@ -1432,6 +1507,12 @@ def run_oled_service(
                         )
                     menu.set_headphones(runtime_config.headphones_enabled, headphones_on)
                     STATUS_EXTRAS["headphones_available"] = runtime_config.headphones_enabled
+                music_speaker.configure(
+                    # Bluetooth headphones take one sound at a time: they belong to the book
+                    runtime_config.music_speaker_enabled and not bluetooth_connected,
+                    "headphones" if headphones_on else "default",
+                    runtime_config.headphone_max_percent if headphones_on else 100,
+                )
                 woke_screen_saver, wake_input_quiet_until = consume_screen_saver_wake_input(
                     events,
                     screen_saver_visible,
@@ -1449,6 +1530,7 @@ def run_oled_service(
                         runtime_config.display_brightness_percent,
                         display_brightness_percent,
                     )
+                music_overlay = None
                 if suppress_wake_input:
                     overlay = None
                     menu_changed = False
@@ -1456,6 +1538,9 @@ def run_oled_service(
                     pause_playback = False
                     resume_playback = False
                 else:
+                    music_overlay, book_events = take_music_input(
+                        events, music_speaker, music_and_book, playback.is_playing, now
+                    )
                     (
                         overlay,
                         software_volume,
@@ -1465,7 +1550,7 @@ def run_oled_service(
                         pause_playback,
                         resume_playback,
                     ) = handle_oled_input_events(
-                        events,
+                        book_events,
                         menu,
                         mixer_controls=mixer_controls,
                         fallback_percent=software_volume,
@@ -1589,6 +1674,10 @@ def run_oled_service(
                         overlay = bluetooth_result_frame(bluetooth_result)
                     if bluetooth_result.success:
                         run_playback_action(playback.refresh_audio_output, "Bluetooth audio output refresh")
+                if music_overlay is not None:
+                    menu_changed = True
+                    if isinstance(music_overlay, VolumeFrame):
+                        overlay = music_overlay
                 playback_volume_state = (software_volume, software_muted)
                 if playback_volume_state != last_playback_volume_state and not resume_playback:
                     if unmuted_for_play:
@@ -1608,6 +1697,8 @@ def run_oled_service(
                     pause_playback or resume_playback,
                 )
                 if input_activity:
+                    if now < music_and_book.browsing_until:
+                        music_and_book.browsing_until = now + MUSIC_BROWSE_SECONDS
                     last_input_at = now
                     menu.note_input_activity()
                     if sleep_timer.wake():
@@ -1673,6 +1764,7 @@ def run_oled_service(
                 if (
                     input_activity
                     or playback.is_playing
+                    or music_speaker.state.playing
                     or playback_loading
                     or speech_active(spoken_navigation)
                     or speech_active(announcer)
@@ -1686,7 +1778,11 @@ def run_oled_service(
                     except Exception as error:
                         amp_pin_failed = True
                         print(f"MAX98357 amp shutdown could not start: {error}")
-                amp_off = (effective_muted(software_volume, software_muted) and not egg_player.active) or headphones_on
+                amp_off = (
+                    effective_muted(software_volume, software_muted)
+                    and not egg_player.active
+                    and not music_speaker.state.playing
+                ) or headphones_on
                 if runtime_config.amp_idle_off and now - last_sound_at >= AMP_IDLE_OFF_SECONDS:
                     amp_off = True
                 try:
@@ -1790,6 +1886,37 @@ def run_oled_service(
                             runtime_config.display_brightness_percent,
                             display_brightness_percent,
                         )
+                while PENDING_MUSIC:
+                    music_action, music_value = PENDING_MUSIC.pop(0)
+                    if music_action == "music_volume" and music_value is not None:
+                        music_speaker.change_volume(music_value - music_speaker.state.volume)
+                    elif music_action == "music_play":
+                        music_speaker.play()
+                    elif music_action == "music_pause":
+                        music_speaker.pause()
+
+                # Book or music: whoever starts last is heard.
+                music = music_speaker.state
+                music_started = music.playing and not music_and_book.music_was
+                music_action = music_and_book.update(now, music, playback.is_playing, touched=input_activity)
+                if music_action == "pause_book":
+                    pause_and_publish_playback(playback, menu, software_volume, software_muted)
+                    save_playback_state(playback)
+                elif music_action == "pause_music":
+                    music_speaker.pause()
+                elif music_action == "resume_book" and playback.session is not None:
+                    playback.resume(sync=False)
+                    menu.update_playback(playback.current_time, playback.is_playing)
+                if music_started:
+                    if sleep_timer.wake():
+                        menu.dismiss_sleep_confirmation()
+                    last_input_at = now                  # wake the display and show the title
+                    menu_changed = True
+                STATUS_EXTRAS["music"] = (
+                    MusicState("bluetooth")
+                    if runtime_config.music_speaker_enabled and bluetooth_connected
+                    else music_speaker.state
+                )
                 requested_output = PENDING_OUTPUT_REQUEST["value"]
                 PENDING_OUTPUT_REQUEST["value"] = ""
                 if requested_output in ("speaker", "headphones"):
@@ -1890,12 +2017,16 @@ def run_oled_service(
                 requested_sleep = PENDING_SLEEP_REQUEST["value"]
                 if requested_sleep is not None:
                     PENDING_SLEEP_REQUEST["value"] = None
-                    manual_sleep_timer.set(requested_sleep, playback.session, playback.current_time)
+                    manual_sleep_timer.set(
+                        requested_sleep, playback.session, playback.current_time, music=music_speaker.state.active
+                    )
                     print(f"Sleep timer from the setup page: {requested_sleep or 'off'}")
                     menu_changed = True
                 if manual_sleep_timer.tick(
-                    full_loop_elapsed, playback.session, playback.current_time, playback.is_playing
+                    full_loop_elapsed, playback.session, playback.current_time,
+                    playback.is_playing or music_speaker.state.playing,
                 ):
+                    music_speaker.pause()
                     print("Sleep timer: time is up, pausing")
                     pause_and_publish_playback(playback, menu, software_volume, software_muted)
                     menu_changed = True
@@ -2035,13 +2166,30 @@ def run_oled_service(
                 if not boot_chime_played and not isinstance(frame, SplashFrame):
                     boot_chime_played = True
                     play_boot_chime()
+                music = music_speaker.state
+                music_in_front = (
+                    music_and_book.in_front(now, music, playback.is_playing) and not sleep_timer.prompt_active
+                )
+                if music_in_front:
+                    frame = MusicFrame(
+                        title=music.title,
+                        artist=music.artist,
+                        playing=music.playing,
+                        franz=(
+                            franz_motion.pose_at(
+                                franz_motion.PLAYING, now - music_and_book.music_since + franz_motion.FIRST_SONG_SECONDS
+                            )
+                            if music.playing
+                            else franz_motion.Pose()
+                        ),
+                    )
                 normal_screen_saver_active = screen_saver_is_active(
                     now,
                     last_input_at,
                     screen_saver_idle_seconds,
                 ) and not sleep_timer.prompt_active
                 screen_saver_active = sleep_timer.sleeping or normal_screen_saver_active
-                activity = franz_activity(playback.is_playing, manual_sleep_timer.active, sleep_timer.sleeping)
+                activity = franz_activity(playback.is_playing or music.playing, manual_sleep_timer.active, sleep_timer.sleeping)
                 if screen_saver_active:
                     screen_saver_mode = runtime_config.screen_saver_mode
                     screen_saver_started_at = (
@@ -2076,6 +2224,8 @@ def run_oled_service(
                 )
                 animating = getattr(menu, "animating", False) and not screen_saver_visible
                 wait_seconds = ANIMATION_REFRESH_SECONDS if animating else refresh_seconds
+                if music_in_front and music.playing and not screen_saver_visible:
+                    wait_seconds = min(wait_seconds, FRANZ_REFRESH_SECONDS)
                 if (
                     screen_saver_visible
                     and activity == franz_motion.PLAYING
@@ -2094,6 +2244,7 @@ def run_oled_service(
                 traceback.print_exc()
                 sleep_until_shutdown(shutdown, 5.0)
     finally:
+        music_speaker.close()
         spoken_navigation.close()
         if amp_shutdown is not None:
             amp_shutdown.close()

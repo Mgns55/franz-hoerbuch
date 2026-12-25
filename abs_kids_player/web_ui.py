@@ -339,6 +339,64 @@ main.app-main {
   min-height: 1em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.chapter-open {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%;
+  min-height: 44px; margin: -14px 0 -8px; padding: 0 10px; border: 0; border-radius: 12px; background: none; font-family: inherit;
+}
+.chapter-open span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chapter-open .icon { width: 16px; height: 16px; flex: none; transition: transform .25s var(--ease); }
+.chapter-open:active .icon { transform: translateY(3px); }
+.chapter-open:disabled .icon { display: none; }
+
+/* ---------- chapters ---------- */
+.sheet {
+  width: min(100%, 560px); max-width: none; max-height: min(78dvh, 720px); margin: auto auto 0; padding: 0;
+  border: 0; border-radius: var(--r-xl) var(--r-xl) 0 0; background: var(--bg-elev); color: var(--text); overflow: hidden;
+}
+.sheet[open] { display: flex; flex-direction: column; }
+.sheet::backdrop { background: rgba(14, 9, 22, .55); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 12px 20px; border-bottom: 1px solid var(--line); }
+.sheet-head h2 { margin: 0; font: 700 22px/1.2 var(--font-display); }
+.chapter-list { margin: 0; padding: 8px 8px calc(16px + var(--safe-bottom)); list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.chapter-list button {
+  width: 100%; min-height: 52px; padding: 8px 12px; display: flex; align-items: center; gap: 12px; text-align: left;
+  border: 0; border-radius: var(--r-m); background: none; color: var(--text); font: 500 16px/1.3 var(--font);
+  transition: background .25s var(--ease), transform .12s;
+}
+.chapter-list button:active { transform: scale(.985); background: var(--bg-sunken); }
+.chapter-list .number { width: 28px; flex: none; text-align: center; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.chapter-list .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chapter-list .length { flex: none; font-size: 14px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.chapter-list .is-now button { background: var(--purple-soft); font-weight: 700; }
+.wave { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
+.wave i { width: 4px; height: 100%; border-radius: 2px; background: var(--purple); transform: scaleY(.3); transform-origin: bottom; }
+.wave.is-playing i { animation: wave .9s ease-in-out infinite alternate; }
+.wave i:nth-child(2) { animation-delay: -.35s !important; }
+.wave i:nth-child(3) { animation-delay: -.6s !important; }
+@keyframes wave { to { transform: scaleY(1); } }
+
+/* ---------- music from Music Assistant ---------- */
+.music {
+  display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
+  margin-bottom: 14px; padding: 12px 16px 6px 10px; border-radius: var(--r-xl); color: #fff;
+  background: linear-gradient(135deg, #5d33a0, #2c1650); box-shadow: var(--shadow-m);
+}
+.music.hidden { display: none; }
+.music-franz { position: relative; display: block; }
+.music-franz img { display: block; width: 84px; height: auto; transform-origin: 50% 100%; }
+.music[data-playing="1"] .music-franz img { animation: sway 1.1s ease-in-out infinite alternate; }
+@keyframes sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(-3px); } }
+.music-franz i { position: absolute; right: 2px; top: 14px; font: 700 18px/1 var(--font-display); color: var(--yellow); opacity: 0; }
+.music[data-playing="1"] .music-franz i { animation: note 2.8s ease-out infinite; }
+.music-franz i + i { right: 14px; animation-delay: 1.4s !important; }
+@keyframes note { 15% { opacity: 1; } 75%, 100% { opacity: 0; transform: translate(12px, -26px) rotate(14deg); } }
+.music-text small { display: block; font-size: 13px; color: rgba(255, 255, 255, .8); }
+.music-text strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+.music-text span { display: block; font-size: 14px; color: rgba(255, 255, 255, .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.play-button.small { width: 52px; height: 52px; }
+.play-button.small .icon { width: 24px; height: 24px; }
+.music-volume { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; min-height: 44px; padding-left: 8px; }
+.music-volume .icon { width: 20px; height: 20px; flex: none; color: rgba(255, 255, 255, .8); }
 .stage-title {
   margin: 0;
   font: 700 24px/1.2 var(--font-display);
@@ -1232,6 +1290,12 @@ SCRIPT = r"""
           {duration: 320, delay: index * 35, easing: SOFT, fill: "backwards"});
       });
     }
+    var opener = $("[data-chapters-open]");
+    if (opener) { opener.disabled = !status.hasSession || !(status.chapterCount > 1); }
+    if (sheet && sheet.open) {
+      if (chapterData && status.itemId === chapterData.itemId) { markChapter(chapterAt(livePosition(status))); } else { closeChapters(); }
+    }
+    applyMusic(status);
     setCover(status);
     updateBuddy();
     if (status.hasSession && actionInput && actionButton) {
@@ -1277,6 +1341,146 @@ SCRIPT = r"""
     renderLivePlayerTime();
     updateMiniPlayer();
   }
+  /* ---------- music from Music Assistant ---------- */
+  var musicTouchedAt = 0;
+  var musicWish = null;
+  function musicActive() { return Boolean(latest) && (latest.music === "playing" || latest.music === "paused"); }
+  function applyMusic(status) {
+    var card = $("[data-music]");
+    if (!card) { return; }
+    if (musicWish && (status.music === musicWish.phase || Date.now() > musicWish.until)) { musicWish = null; }
+    var phase = musicWish ? musicWish.phase : status.music;
+    var active = phase === "playing" || phase === "paused";
+    if (active && card.classList.contains("hidden")) {
+      card.classList.remove("hidden");
+      move(card, [{opacity: 0, transform: "translateY(-16px) scale(.97)"}, {opacity: 1, transform: "none"}], {duration: 420, easing: SOFT});
+    } else if (!active) { card.classList.add("hidden"); }
+    card.setAttribute("data-playing", phase === "playing" ? "1" : "0");
+    var name = $("[data-music-title]");
+    if (name.textContent !== (status.musicTitle || T.music)) {
+      name.textContent = status.musicTitle || T.music;
+      move(name, [{opacity: 0, transform: "translateY(8px)"}, {opacity: 1, transform: "none"}], {duration: 320, easing: SOFT});
+    }
+    $("[data-music-artist]").textContent = status.musicArtist || "";
+    setPlayIcon($("[data-music-toggle]"), phase === "playing");
+    var volume = $("[data-music-volume]");
+    if (Date.now() - musicTouchedAt > 2500) {
+      volume.value = status.musicVolume;
+      volume.style.setProperty("--value", status.musicVolume + "%");
+    }
+    $all("[data-listening-only]").forEach(function (element) { element.classList.toggle("hidden", !status.hasSession && !active); });
+    var row = $("[data-music-phase]");
+    if (row && T.musicPhases[status.music]) { row.textContent = T.musicPhases[status.music]; }
+  }
+  if ($("[data-music]")) {
+    $("[data-music-toggle]").addEventListener("click", function () {
+      if (!musicActive()) { return; }
+      haptic();
+      var play = $("[data-music]").getAttribute("data-playing") !== "1";
+      musicWish = {phase: play ? "playing" : "paused", until: Date.now() + 5000};
+      applyMusic(latest);
+      pop($("[data-music-toggle]"), 1.08);
+      postPlayer({action: play ? "music_play" : "music_pause"});
+    });
+    var musicTimer = null;
+    $("[data-music-volume]").addEventListener("input", function () {
+      var volume = this.value;
+      this.style.setProperty("--value", volume + "%");
+      musicTouchedAt = Date.now();
+      window.clearTimeout(musicTimer);
+      musicTimer = window.setTimeout(function () { postPlayer({action: "music_volume", volume: volume}); }, 120);
+    });
+  }
+
+  /* ---------- chapters ---------- */
+  var sheet = $("[data-chapters]");
+  var chapterData = null;
+  function chapterAt(position) {
+    var found = 0;
+    (chapterData ? chapterData.chapters : []).forEach(function (chapter, index) { if (position >= chapter.start) { found = index; } });
+    return found;
+  }
+  function markChapter(index) {
+    $all("[data-chapter-list] li").forEach(function (row, at) {
+      var now = at === index;
+      if (now === row.classList.contains("is-now")) { return; }
+      row.classList.toggle("is-now", now);
+      if (now) { row.firstChild.setAttribute("aria-current", "true"); } else { row.firstChild.removeAttribute("aria-current"); }
+      var number = $(".number", row);
+      number.textContent = now ? "" : String(at + 1);
+      if (now) {
+        var wave = document.createElement("span");
+        wave.className = "wave is-playing";
+        wave.appendChild(document.createElement("i")); wave.appendChild(document.createElement("i")); wave.appendChild(document.createElement("i"));
+        number.appendChild(wave);
+      }
+    });
+    $all("[data-chapter-list] .wave").forEach(function (wave) { wave.classList.toggle("is-playing", Boolean(latest && latest.isPlaying)); });
+  }
+  function fillChapters() {
+    var list = $("[data-chapter-list]");
+    list.textContent = "";
+    chapterData.chapters.forEach(function (chapter, index) {
+      var row = document.createElement("li");
+      var button = document.createElement("button");
+      button.type = "button";
+      [["number", String(index + 1)], ["name", chapter.title || T.chapter + " " + (index + 1)],
+        ["length", formatDuration(chapter.end - chapter.start)]].forEach(function (part) {
+        var span = document.createElement("span");
+        span.className = part[0];
+        span.textContent = part[1];
+        button.appendChild(span);
+      });
+      button.addEventListener("click", function () { chooseChapter(index); });
+      row.appendChild(button);
+      list.appendChild(row);
+    });
+  }
+  function openChapters() {
+    if (!sheet || !sheet.showModal || !latest || !latest.hasSession) { return; }
+    haptic();
+    fetch("/player/chapters", {credentials: "same-origin", cache: "no-store"})
+      .then(function (response) { if (!response.ok) { throw new Error(); } return response.json(); })
+      .then(function (data) {
+        if (sheet.open || data.itemId !== latest.itemId || !data.chapters.length) { return; }
+        chapterData = data;
+        fillChapters();
+        markChapter(chapterAt(livePosition(latest)));
+        sheet.showModal();
+        var now = $(".is-now", sheet);
+        var list = $("[data-chapter-list]");
+        if (now) { list.scrollTop = now.offsetTop - list.offsetTop - list.clientHeight / 3; }
+        move(sheet, [{transform: "translateY(100%)"}, {transform: "none"}], {duration: 420, easing: SOFT});
+      })
+      .catch(function () { showToast(T.unreachable, true); });
+  }
+  function closeChapters() {
+    if (!sheet || !sheet.open) { return; }
+    var slide = move(sheet, [{transform: "none"}, {transform: "translateY(100%)"}], {duration: 240, easing: "cubic-bezier(.4, 0, 1, 1)"});
+    if (slide) { slide.onfinish = function () { sheet.close(); }; } else { sheet.close(); }
+  }
+  function chooseChapter(index) {
+    var chapter = chapterData.chapters[index];
+    if (!latest || latest.itemId !== chapterData.itemId) { closeChapters(); return; }
+    haptic();
+    latest.isPlaying = true;
+    markChapter(index);
+    jumpTo(chapter.start);
+    pendingPlaybackAction = "play";
+    var label = $("[data-now-playing-chapter]");
+    label.textContent = chapter.title;
+    move(label, [{opacity: 0, transform: "translateY(10px)"}, {opacity: 1, transform: "none"}], {duration: 320, easing: SOFT});
+    setPlayIcon($("[data-playback-button]"), true);
+    postPlayer({action: "chapter", index: index, item: chapterData.itemId});
+    window.setTimeout(closeChapters, 260);
+  }
+  if (sheet) {
+    $("[data-chapters-open]").addEventListener("click", openChapters);
+    $("[data-chapters-close]").addEventListener("click", closeChapters);
+    sheet.addEventListener("cancel", function (event) { event.preventDefault(); closeChapters(); });
+    sheet.addEventListener("click", function (event) { if (event.target === sheet) { closeChapters(); } });
+  }
+
   function updateMiniPlayer() {
     var mini = $("[data-mini-player]");
     if (!mini) { return; }
@@ -1377,9 +1581,9 @@ SCRIPT = r"""
 
   $all("[data-sleep-choice]").forEach(function (chip) {
     chip.addEventListener("click", function () {
-      if (!latest || !latest.hasSession) { showToast(T.startFirst, true); return; }
-      haptic();
       var choice = chip.getAttribute("data-sleep-choice");
+      if (!latest || (!latest.hasSession && (!musicActive() || choice === "chapter"))) { showToast(T.startFirst, true); return; }
+      haptic();
       setChoice("sleep-choice", choice);
       latest.sleepTimer = choice;
       pop(chip, 1.07);
@@ -1659,4 +1863,6 @@ SCRIPT_TEXTS = {
     "switchingProfile": "Switching to {name}",
     "battery": "Battery",
     "charging": "charging",
+    "music": "Music",
+    "chapter": "Chapter",
 }
