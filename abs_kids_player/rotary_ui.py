@@ -85,6 +85,16 @@ class ProblemFrame(TwoLineFrame):
 
 
 @dataclass(frozen=True)
+class UpdateFrame(TwoLineFrame):
+    """A software update runs: how long it still takes."""
+
+    top: str = "UPDATING"
+    bottom: str = "DO NOT POWER OFF"
+    remaining: int = 0               # seconds; 0: any moment now
+    expected: int = 120
+
+
+@dataclass(frozen=True)
 class HomeFrame:
     title: str
     author: str

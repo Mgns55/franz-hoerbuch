@@ -27,6 +27,7 @@ from .rotary_ui import (
     ProblemFrame,
     TwoLineFrame,
     MusicFrame,
+    UpdateFrame,
     VolumeFrame,
     WifiSetupFrame,
 )
@@ -217,6 +218,8 @@ class Sh1122Display:
             self.draw_bluetooth_devices(frame)
         elif isinstance(frame, WifiSetupFrame):
             self.draw_wifi_setup(frame)
+        elif isinstance(frame, UpdateFrame):
+            self.draw_update(frame)
         elif isinstance(frame, ProblemFrame):
             self.draw_problem(frame)
         else:
@@ -595,6 +598,24 @@ class Sh1122Display:
             self.draw.text((x, y + 18), second, font=bold, fill=art.PRIMARY)
         if frame.artist and (full or not second):
             self.text(x, 41, self.fitted(frame.artist, small, width), small, art.SECONDARY)
+
+    def draw_update(self, frame: UpdateFrame) -> None:
+        """How long the update still takes, a bar that fills, and the one thing that matters."""
+        self.paste(art.face("thinking" if frame.remaining > 10 else "excited"), 1, 1)
+        x, width = 77, self.width - 81
+        if frame.remaining > 0:
+            hint, small = oled_safe_text("Ready in"), art.font("regular", 15)
+            self.draw.text((x, 22), hint, font=small, fill=art.SECONDARY, anchor="ls")
+            time_text = f"{frame.remaining // 60}:{frame.remaining % 60:02d}"
+            self.draw.text((x + art.text_width(hint, small) + 7, 22), time_text,
+                           font=art.font("bold", 25), fill=art.PRIMARY, anchor="ls")
+        else:
+            self.draw.text((x, 22), oled_safe_text("Almost done!"), font=art.font("bold", 20), fill=art.PRIMARY, anchor="ls")
+        done = 1 - frame.remaining / max(1, frame.expected) if frame.remaining else 0.97
+        self.paste(art.shape(width, 6, 3, fill=art.TRACK), x, 33)
+        self.paste(art.shape(max(6, int(width * min(max(done, 0.0), 0.97))), 6, 3, fill=art.PRIMARY), x, 33)
+        self.draw.text((x, 57), art.fit(oled_safe_text("Do not switch me off"), art.font("bold", 13), width),
+                       font=art.font("bold", 13), fill=art.PRIMARY, anchor="ls")
 
     def draw_problem(self, frame: ProblemFrame) -> None:
         """Franz's face, what is wrong in his words, and the web address for the details."""

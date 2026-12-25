@@ -73,7 +73,7 @@ Wer einen Knopf sehr lange gedrückt hält, erlebt Franz übrigens von einer gan
 3. Installieren und neu starten:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.2/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.3/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
@@ -192,6 +192,7 @@ Die Web-App hat absichtlich kein Passwort und gehört nur ins eigene Heimnetz. W
 <details>
 <summary><b>Was bisher dazukam</b></summary>
 
+- **0.7.3**: Beim Update zählen Display und Web-App herunter, wie lange es noch dauert.
 - **0.7.2**: Läuft Musik, zeigt die Web-App sie groß mit Albumcover; ein pausiertes Hörbuch wartet darunter.
 - **0.7.1**: Serien sind in der Bücherauswahl Ordner, wie im Menü am Gerät.
 - **0.7.0**: Bücher in der Web-App aussuchen: mit Covern und Suche, sofort starten oder als nächstes vormerken.
@@ -247,7 +248,7 @@ The interface is German by default. Switch to English in the web app under *Opti
 Install on Raspberry Pi OS Lite (user `chapter`, hostname `franz`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.2/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.3/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 

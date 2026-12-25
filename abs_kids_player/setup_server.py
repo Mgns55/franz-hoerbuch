@@ -76,6 +76,7 @@ from .rotary_ui import library_entries, series_member_title
 from .software_update import (
     UPDATE_SERVICE_NAME,
     SoftwareUpdateState,
+    installing_state,
     save_update_state,
     update_status_payload,
     wait_for_update_display_ready,
@@ -838,11 +839,7 @@ class SetupHandler(BaseHTTPRequestHandler):
 
     def handle_system_update_post(self) -> None:
         save_update_state(
-            SoftwareUpdateState(
-                phase="installing",
-                message="Preparing the software update.",
-                updated_at=time.time(),
-            )
+            installing_state("Preparing the software update.")
         )
         queue_web_player_command("pause")
         self.send_page(
@@ -2163,6 +2160,12 @@ def render_system_card(csrf_token: str = "", config: AppConfig | None = None) ->
           <span class="system-update-status" data-system-update-status aria-live="polite">Checking for updates...</span>
         </div>
         <span class="badge" data-update-badge hidden>New</span>
+      </div>
+      <div class="update-clock" data-update-clock hidden>
+        <img src="/assets/franz/thinking-dark.png" alt="" width="96" height="84">
+        <div><small data-update-label>Ready in about</small><strong data-update-time role="timer"></strong></div>
+        <div class="meter" aria-hidden="true"><i data-update-bar></i></div>
+        <p>Please do not switch Franz off.</p>
       </div>
       <p class="system-update-description" data-system-update-description hidden></p>
       <div class="update-action">

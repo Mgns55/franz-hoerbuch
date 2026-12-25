@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from abs_kids_player import oled_service, software_update
 from abs_kids_player.software_update import (
     ReleaseCheck,
     SoftwareUpdateState,
@@ -257,6 +258,39 @@ class SoftwareUpdateTest(unittest.TestCase):
             commands.index(["systemctl", "restart", "audiobookshelf-player-setup.service"]),
             commands.index(["systemctl", "restart", "audiobookshelf-player-oled.service"]),
         )
+
+
+class CountdownTest(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = patch.dict(os.environ, {"ABS_KIDS_PLAYER_STATE_DIR": folder.name})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_counts_down_from_what_the_last_update_took(self) -> None:
+        self.assertEqual(software_update.expected_update_seconds(), software_update.USUAL_UPDATE_SECONDS)
+        with patch.object(software_update.time, "time", return_value=1095.0):
+            software_update.remember_update_duration(1000.0)
+        with patch.object(software_update.time, "time", return_value=5000.0):
+            state = software_update.installing_state("go")
+        self.assertEqual(software_update.remaining_seconds(state, 5030.0), 65)
+        self.assertEqual(software_update.remaining_seconds(state, 5300.0), 0)
+
+    def test_installer_and_display_keep_the_countdown(self) -> None:
+        with patch.object(software_update.time, "time", return_value=5000.0):
+            software_update.save_update_state(software_update.installing_state("tap"))
+        with patch.object(software_update.time, "time", return_value=5010.0):
+            software_update.save_update_state(
+                software_update.installing_state("install", "9.9.9", previous=software_update.load_update_state()))
+        software_update.mark_update_display_ready()
+        state = software_update.load_update_state()
+        self.assertEqual((state.started_at, state.target_version, state.display_ready), (5000.0, "9.9.9", True))
+
+    def test_update_started_by_an_old_version_has_no_countdown(self) -> None:
+        old = SoftwareUpdateState(phase="installing", updated_at=100.0)
+        self.assertIsNone(software_update.remaining_seconds(old, 130.0))
+        self.assertIs(oled_service.software_update_frame(old), oled_service.SOFTWARE_UPDATE_FRAME)
 
 
 if __name__ == "__main__":

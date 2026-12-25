@@ -810,6 +810,13 @@ details.disclosure { position: relative; }
 .version-hero img { width: 54px; height: 54px; border-radius: 13px; box-shadow: 0 6px 16px rgba(40, 14, 80, .3); }
 .version-hero strong { display: block; font: 700 22px/1.1 var(--font-display); letter-spacing: -0.01em; }
 .system-update-status { display: block; margin-top: 3px; font-size: 14px; color: var(--text-3); }
+.update-clock { margin: 0 16px 16px; padding: 16px; display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px 16px; border-radius: var(--r-l); background: linear-gradient(135deg, #5d33a0, #2c1650); color: #fff; }
+.update-clock img { width: 96px; height: auto; transform-origin: 50% 100%; animation: sway 1.4s ease-in-out infinite alternate; }
+.update-clock small { display: block; font-size: 14px; color: rgba(255, 255, 255, .8); }
+.update-clock strong { display: block; font: 700 38px/1.15 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.update-clock .meter { grid-column: 1 / -1; margin: 0; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .2); }
+.update-clock .meter i { border-radius: 4px; background: var(--yellow); transition: width 1s linear; }
+.update-clock p { grid-column: 1 / -1; margin: 0; font-size: 14px; }
 .system-update-description { margin: 0 16px 14px; font-size: 14px; color: var(--text-2); }
 .update-action { padding: 0 16px; }
 .update-action .btn { margin-bottom: 16px; }
@@ -2121,6 +2128,22 @@ SCRIPT = r"""
   /* ---------- software update ---------- */
   var systemUpdatePollTimer = null;
   var softwareUpdateWasInstalling = false;
+  /* the countdown runs on the phone, so it goes on while the web page itself restarts */
+  var updateEnds = 0;
+  var updateLasts = 0;
+  function showUpdateClock() {
+    var clock = $("[data-update-clock]");
+    if (!clock) { return; }
+    var running = softwareUpdateWasInstalling && updateLasts > 0;
+    if (running && clock.hidden) { move(clock, [{opacity: 0, transform: "translateY(12px)"}, {opacity: 1, transform: "none"}], {duration: 420, easing: SOFT}); }
+    clock.hidden = !running;
+    if (!running) { return; }
+    var left = Math.max(0, Math.round((updateEnds - Date.now()) / 1000));
+    $("[data-update-label]").textContent = left ? T.readyIn : T.oneMoment;
+    $("[data-update-time]").textContent = left ? Math.floor(left / 60) + ":" + twoDigit(left % 60) : T.almostDone;
+    $("[data-update-bar]").style.width = (left ? Math.min(97, 100 * (1 - left / updateLasts)) : 97) + "%";
+  }
+  window.setInterval(showUpdateClock, 1000);
   function applySystemUpdateStatus(status) {
     var statusText = $("[data-system-update-status]");
     var description = $("[data-system-update-description]");
@@ -2129,7 +2152,14 @@ SCRIPT = r"""
     var badge = $("[data-update-badge]");
     var latestVersion = status.latestVersion ? "v" + status.latestVersion : "";
     if (!statusText || !description) { return; }
-    if (status.phase === "installing") { softwareUpdateWasInstalling = true; }
+    if (status.phase === "installing") {
+      softwareUpdateWasInstalling = true;
+      if (typeof status.remainingSeconds === "number") {
+        var ends = Date.now() + status.remainingSeconds * 1000;
+        if (status.remainingSeconds > 0 && Math.abs(ends - updateEnds) > 2500) { updateEnds = ends; }     /* no jumping by a second */
+        updateLasts = status.expectedSeconds;
+      }
+    }
     if (softwareUpdateWasInstalling && (status.phase === "completed" || (status.phase === "current" && !status.updateAvailable))) {
       softwareUpdateWasInstalling = false;
       window.location.replace("/");
@@ -2159,6 +2189,7 @@ SCRIPT = r"""
       description.textContent = "";
     }
     description.hidden = !description.textContent.trim();
+    showUpdateClock();
     if (badge) { badge.hidden = !(status.updateAvailable && !softwareUpdateWasInstalling); }
     if (versionText) { versionText.textContent = latestVersion || "the latest release"; }
     if (trigger) {
@@ -2279,5 +2310,8 @@ SCRIPT_TEXTS = {
     "heard": "{n} heard",
     "noHits": "No book found",
     "noBooks": "No books here yet. Is Audiobookshelf connected?",
+    "readyIn": "Ready in about",
+    "oneMoment": "One more moment",
+    "almostDone": "Almost done",
     "fetching": "Franz is getting the book",
 }

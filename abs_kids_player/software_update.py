@@ -8,7 +8,7 @@ import re
 import subprocess
 import tempfile
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -28,6 +28,8 @@ VERSION_PATTERN = re.compile(r"^v?(\d+)\.(\d+)(?:\.(\d+))?$")
 UPDATE_CHECK_TIMEOUT_SECONDS = 15
 UPDATE_INSTALL_TIMEOUT_SECONDS = 45 * 60
 STALE_UPDATE_SECONDS = 60 * 60
+UPDATE_DURATION_FILENAME = "update-duration.json"
+USUAL_UPDATE_SECONDS = 120           # until this device has measured an update of its own
 
 CommandRunner = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -48,6 +50,8 @@ class SoftwareUpdateState:
     message: str = ""
     updated_at: float = 0.0
     display_ready: bool = False
+    started_at: float = 0.0            # the tap on "Update"
+    expected_seconds: int = 0          # what the last update on this device took
 
 
 def run_command(args: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
@@ -122,6 +126,8 @@ def update_status_payload() -> dict:
             "updateAvailable": False,
             "phase": state.phase,
             "message": state.message or "Installing the software update.",
+            "remainingSeconds": remaining_seconds(state),
+            "expectedSeconds": state.expected_seconds,
         }
 
     release = check_for_update()
@@ -160,6 +166,49 @@ def update_state_is_active(
     )
 
 
+def installing_state(message: str, target_version: str = "", previous: SoftwareUpdateState | None = None) -> SoftwareUpdateState:
+    """An update that runs; the countdown goes on from the state before, if there is one."""
+    now = time.time()
+    goes_on = previous is not None and previous.started_at > 0 and update_state_is_active(previous, now)
+    return SoftwareUpdateState(
+        phase="installing",
+        target_version=target_version,
+        message=message,
+        updated_at=now,
+        started_at=previous.started_at if goes_on else now,
+        expected_seconds=previous.expected_seconds if goes_on else expected_update_seconds(),
+    )
+
+
+def remaining_seconds(state: SoftwareUpdateState, now: float | None = None) -> int | None:
+    """Seconds left as far as we know; 0: any moment now. None: nothing known."""
+    if state.started_at <= 0 or state.expected_seconds <= 0:
+        return None
+    passed = max(0.0, (time.time() if now is None else now) - state.started_at)
+    return max(0, round(state.expected_seconds - passed))
+
+
+def expected_update_seconds() -> int:
+    try:
+        seconds = int(json.loads(update_state_path().with_name(UPDATE_DURATION_FILENAME).read_text())["seconds"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return USUAL_UPDATE_SECONDS
+    return min(max(seconds, 30), 900)
+
+
+def remember_update_duration(started_at: float) -> None:
+    seconds = round(time.time() - started_at)
+    if started_at <= 0 or not 10 <= seconds <= 3600:
+        return
+    path = update_state_path().with_name(UPDATE_DURATION_FILENAME)
+    try:
+        ensure_storage_directory(path.parent)
+        path.write_text(json.dumps({"seconds": seconds}), encoding="utf-8")
+        finalize_storage_file(path)
+    except OSError as error:
+        print(f"Update duration could not be saved: {error}")
+
+
 def update_state_path() -> Path:
     configured_dir = os.environ.get("ABS_KIDS_PLAYER_STATE_DIR", "").strip()
     if configured_dir:
@@ -179,6 +228,8 @@ def load_update_state() -> SoftwareUpdateState:
         message=str(data.get("message", "")),
         updated_at=float(data.get("updated_at") or 0),
         display_ready=bool(data.get("display_ready")),
+        started_at=float(data.get("started_at") or 0),
+        expected_seconds=int(data.get("expected_seconds") or 0),
     )
 
 
@@ -201,15 +252,7 @@ def mark_update_display_ready() -> bool:
         return False
     if state.display_ready:
         return True
-    save_update_state(
-        SoftwareUpdateState(
-            phase=state.phase,
-            target_version=state.target_version,
-            message=state.message,
-            updated_at=state.updated_at,
-            display_ready=True,
-        )
-    )
+    save_update_state(replace(state, display_ready=True))
     return True
 
 
@@ -299,14 +342,12 @@ def install_latest_release(
         return release.current_version
 
     target_tag = release.latest_tag or f"v{release.latest_version}"
-    save_update_state(
-        SoftwareUpdateState(
-            phase="installing",
-            target_version=release.latest_version,
-            message=f"Installing {target_tag}. The player will restart when it is ready.",
-            updated_at=time.time(),
-        )
+    running = installing_state(
+        f"Installing {target_tag}. The player will restart when it is ready.",
+        release.latest_version,
+        previous=load_update_state(),
     )
+    save_update_state(running)
     try:
         wait_for_steady_power()
         runner(
@@ -348,6 +389,7 @@ def install_latest_release(
             )
 
         runner(["systemctl", "restart", "audiobookshelf-player-setup.service"], timeout=30)
+        remember_update_duration(running.started_at)
         save_update_state(
             SoftwareUpdateState(
                 phase="completed",

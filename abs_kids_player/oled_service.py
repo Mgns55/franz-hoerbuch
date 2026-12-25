@@ -100,6 +100,7 @@ from .rotary_ui import (
     SplashFrame,
     SpokenSelection,
     TwoLineFrame,
+    UpdateFrame,
     VolumeFrame,
     WifiSetupFrame,
     author_sort_text,
@@ -107,7 +108,14 @@ from .rotary_ui import (
     title_sort_text,
 )
 from .spoken_navigation import SpokenNavigationFeedback
-from .software_update import load_update_state, mark_update_display_ready, update_state_is_active, update_state_path
+from .software_update import (
+    SoftwareUpdateState,
+    load_update_state,
+    mark_update_display_ready,
+    remaining_seconds,
+    update_state_is_active,
+    update_state_path,
+)
 from .wifi import (
     SETUP_HOTSPOT_SSID,
     SETUP_HOTSPOT_URL,
@@ -163,6 +171,14 @@ BOOK_LOADING_FRAME = TwoLineFrame("Grabbing that book", "from the shelf...")
 BLUETOOTH_PAIRING_FRAME = TwoLineFrame("Pair Bluetooth", "Put device in pair mode")
 BLUETOOTH_POWER_FRAME = TwoLineFrame("Bluetooth", "Updating...")
 SOFTWARE_UPDATE_FRAME = TwoLineFrame("UPDATING", "DO NOT POWER OFF")
+
+
+def software_update_frame(state: SoftwareUpdateState, now: float | None = None) -> DisplayFrame:
+    """Franz counts down; without a known duration (update from an old version) the plain message."""
+    remaining = remaining_seconds(state, now)
+    return SOFTWARE_UPDATE_FRAME if remaining is None else UpdateFrame(
+        remaining=remaining, expected=state.expected_seconds
+    )
 
 
 class PlaybackCommandResult:
@@ -1510,7 +1526,7 @@ def run_oled_service(
                         runtime_config.display_brightness_percent,
                         display_brightness_percent,
                     )
-                    display.show(SOFTWARE_UPDATE_FRAME)
+                    display.show(software_update_frame(software_update_state))
                     if not software_update_screen_visible:
                         software_update_screen_visible = True
                         pause_and_publish_playback(
