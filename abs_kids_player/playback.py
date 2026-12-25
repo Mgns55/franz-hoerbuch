@@ -50,6 +50,7 @@ class GStreamerPlayback:
         self.soft_paused = False
         self.soft_pause_time = 0.0
         self.soft_paused_at = 0.0
+        self.released = False          # paused for long: the file is closed, resume() opens it again
         self.spoken_navigation_ducked = False
         self._sync_lock = threading.Lock()
         self._sync_in_flight = False
@@ -109,6 +110,7 @@ class GStreamerPlayback:
         if self.playbin is not None and self.Gst is not None:
             self.playbin.set_state(self.Gst.State.NULL)
         self.playbin = None
+        self.released = False
         self.session = None
         self.client = None
         self.audio_output_device = ""
@@ -139,6 +141,19 @@ class GStreamerPlayback:
             self.soft_paused = False
             self.is_playing = True
             self.apply_audio_state()
+            return
+        if self.released:
+            self.released = False
+            if self.soft_paused:
+                self.current_time = self.smart_resume_time()
+            self.soft_paused = False
+            self.soft_pause_time = 0.0
+            self.soft_paused_at = 0.0
+            self.is_playing = True
+            self.set_output_volume(PREROLL_VOLUME_FLOOR)
+            self.switch_track_in_background(self.track_index_for_time(self.current_time))
+            if sync:
+                self.request_progress_sync()
             return
         resume_time = self.smart_resume_time() if self.soft_paused else None
         self.set_output_volume(PREROLL_VOLUME_FLOOR)
@@ -180,6 +195,18 @@ class GStreamerPlayback:
         if sync:
             self.request_progress_sync()
 
+    def release(self) -> None:
+        """Close the file and the sound device of a paused book; the place is kept.
+
+        A "silent" pause goes on decoding (and streaming) without a sound, so that it can
+        continue at once. For a pause of many minutes that is a waste of memory and power."""
+        if self.playbin is None or self.Gst is None or self.is_playing or self.track_switching or self.released:
+            return
+        if self.soft_paused:
+            self.current_time = self.soft_pause_time
+        self.playbin.set_state(self.Gst.State.NULL)
+        self.released = True
+
     def seek_global(self, current_time: float) -> None:
         if self.session is None or self.playbin is None or self.Gst is None:
             return
@@ -187,6 +214,9 @@ class GStreamerPlayback:
         if self.soft_paused:
             self.soft_pause_time = self.current_time
             self.soft_paused_at = time.monotonic()
+        if self.released:                      # resume() opens the file at this place
+            self.request_progress_sync()
+            return
         new_index = self.track_index_for_time(self.current_time)
         if new_index != self.track_index:
             self.switch_track_in_background(new_index)
@@ -198,6 +228,8 @@ class GStreamerPlayback:
         if self.session is None or self.playbin is None or self.Gst is None:
             return
         self.current_time = min(max(current_time, 0), self.session.duration)
+        if self.released:
+            return
         new_index = self.track_index_for_time(self.current_time)
         if new_index != self.track_index:
             self.switch_track_in_background(new_index)
@@ -363,7 +395,7 @@ class GStreamerPlayback:
         if self.playbin is None or self.Gst is None or self.session is None:
             return
 
-        if self.track_switching:
+        if self.track_switching or self.released:
             return          # the file being loaded starts at the new speed anyway
         if self.is_playing:
             success, position = self.playbin.query_position(self.Gst.Format.TIME)
@@ -464,7 +496,7 @@ class GStreamerPlayback:
         self.bluetooth_output_enabled = enabled
 
     def refresh_audio_output(self) -> None:
-        if self.session is None or self.playbin is None or self.Gst is None:
+        if self.session is None or self.playbin is None or self.Gst is None or self.released:
             return
         was_playing = self.is_playing
         self.set_output_volume(PREROLL_VOLUME_FLOOR)

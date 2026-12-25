@@ -1668,7 +1668,8 @@ def render_vital_tiles(config: AppConfig, status: WebPlayerStatus) -> str:
         <span class="tile-icon grey">{web_ui.icon("chip")}</span>
         <div><div class="label">Memory (RAM)</div><div class="value"><span data-memory-free>{f"{total - used} MB" if known else "–"}</span> <span>free</span></div>
         <div class="meter" aria-hidden="true"><i data-memory-bar style="width:{percent}%"></i></div>
-        <div class="tile-note"><span data-memory-used>{f"{used} / {total} MB" if known else "–"}</span> <span>used</span></div></div>
+        <div class="tile-note"><span data-memory-used>{f"{used} / {total} MB" if known else "–"}</span> <span>used</span></div>
+        <div class="tile-note"><span data-memory-swapped>{now["swapped"]} MB</span> <span>swapped out</span></div></div>
       </div>
       <div class="status-tile">
         <span class="tile-icon red">{web_ui.icon("heat")}</span>

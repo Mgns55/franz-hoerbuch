@@ -2,11 +2,14 @@ import os
 import queue
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from abs_kids_player import oled_service, player_control, setup_server
 from abs_kids_player.appliance_io import InputEvent, Sh1122Display, Ssd1322Display
 from abs_kids_player.config import AppConfig, valid_deep_sleep_minutes
+from abs_kids_player.models import AudioTrack, PlaybackSession
+from abs_kids_player.playback import GStreamerPlayback
 from abs_kids_player.wifi import WifiStatus
 
 
@@ -54,6 +57,42 @@ class DeepSleepTest(unittest.TestCase):
             status = player_control.WebPlayerStatus(asleep=asleep)
             page = setup_server.render_status_panel(WifiStatus(True, "Z"), (True, "ok"), status)
             self.assertEqual('class="book-rest asleep"' in page, asleep)
+
+
+class ReleaseTest(unittest.TestCase):
+    def setUp(self):
+        self.playback = playback = GStreamerPlayback()
+        self.states = []
+        playback.Gst = SimpleNamespace(State=SimpleNamespace(NULL="null", PLAYING="playing", PAUSED="paused"))
+        playback.playbin = SimpleNamespace(set_state=self.states.append, set_property=lambda *_: None)
+        tracks = [AudioTrack(1, 0, 100, "file:///1", ""), AudioTrack(2, 100, 100, "file:///2", "")]
+        playback.session = PlaybackSession("s", "b", "T", "A", 200, 0, "", tracks, [])
+        playback.current_time = 80
+        self.switched = []
+        playback.switch_track_in_background = self.switched.append
+
+    def test_long_pause_closes_the_file_and_keeps_the_place(self):
+        self.playback.is_playing = True
+        self.playback.release()
+        self.assertEqual(self.states, [])                    # never while something plays
+        self.playback.pause(sync=False)
+        self.playback.current_time = 150                     # the silent stream ran on
+        self.playback.release()
+        self.playback.release()
+        self.assertEqual((self.states, self.playback.current_time), (["null"], 80))
+        self.playback.resume()
+        self.assertEqual(self.switched, [0])
+        self.assertTrue(self.playback.is_playing)
+        self.assertAlmostEqual(self.playback.current_time, 80, delta=9)
+        self.assertFalse(self.playback.released)
+
+    def test_jump_during_the_long_pause(self):
+        self.playback.pause(sync=False)
+        self.playback.release()
+        self.playback.seek_global(130)
+        self.assertEqual(self.switched, [])
+        self.playback.resume()
+        self.assertEqual((self.switched, self.playback.current_time), ([1], 130))
 
 
 if __name__ == "__main__":

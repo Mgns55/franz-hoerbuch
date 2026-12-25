@@ -2240,6 +2240,7 @@ SCRIPT = r"""
         if (now.memoryTotal) {
           $("[data-memory-free]").textContent = (now.memoryTotal - now.memoryUsed) + " MB";
           $("[data-memory-used]").textContent = now.memoryUsed + " / " + now.memoryTotal + " MB";
+          $("[data-memory-swapped]").textContent = now.swapped + " MB";
           $("[data-memory-bar]").style.width = Math.round(100 * now.memoryUsed / now.memoryTotal) + "%";
         }
         var heat = $("[data-temperature]");

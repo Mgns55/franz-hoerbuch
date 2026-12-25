@@ -2336,6 +2336,7 @@ def run_oled_service(
                         amp_shutdown.set_shutdown(True)
                     music_speaker.configure(False)
                     STATUS_EXTRAS["music"] = MusicState("asleep") if runtime_config.music_speaker_enabled else MusicState()
+                    playback.release()
                     save_playback_state(playback)
                     wifi_poller.interval_seconds = DEEP_SLEEP_WIFI_SECONDS
                     give_back_memory()

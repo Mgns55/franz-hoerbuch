@@ -8,6 +8,9 @@ Before=basic.target
 [Service]
 # fewer memory pools: Python with threads otherwise keeps several MB for nothing
 Environment=MALLOC_ARENA_MAX=2
+# big blocks go straight back to Linux: the index of a long M4B (70 MB for 10 hours) otherwise
+# stays in the process after every start of a book, 250 MB after a few of them
+Environment=MALLOC_MMAP_THRESHOLD_=131072
 Environment=CHAPTER_LANGUAGE=de
 Environment=CHAPTER_AUDIO_CACHE_DIR=/home/chapter/.cache/chapter/audio
 Type=simple

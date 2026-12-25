@@ -251,10 +251,10 @@ class VitalsTest(unittest.TestCase):
     def test_memory_and_temperature(self):
         with tempfile.TemporaryDirectory() as folder:
             memory, heat = Path(folder) / "meminfo", Path(folder) / "temp"
-            memory.write_text("MemTotal: 430080 kB\nMemFree: 10240 kB\nMemAvailable: 215040 kB\n")
+            memory.write_text("MemTotal: 430080 kB\nMemFree: 10240 kB\nMemAvailable: 215040 kB\nSwapTotal: 409600 kB\nSwapFree: 307200 kB\n")
             heat.write_text("71400\n")
             with patch.object(vitals, "MEMINFO", memory), patch.object(vitals, "TEMPERATURE", heat):
-                self.assertEqual(vitals.vitals(), {"memoryUsed": 210, "memoryTotal": 420, "temperature": 71, "heat": "warn"})
+                self.assertEqual(vitals.vitals(), {"memoryUsed": 210, "memoryTotal": 420, "swapped": 100, "temperature": 71, "heat": "warn"})
                 tiles = setup_server.render_vital_tiles(AppConfig(music_speaker_enabled=True), player_control.WebPlayerStatus(music="ready"))
                 self.assertIn("210 MB", tiles)
                 self.assertIn("71 °C", tiles)

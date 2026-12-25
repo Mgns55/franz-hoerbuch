@@ -269,6 +269,7 @@ WEB = {
     "Memory (RAM)": "Arbeitsspeicher (RAM)",
     "free": "frei",
     "used": "genutzt",
+    "swapped out": "ausgelagert",
     "Temperature": "Temperatur",
     "Music volume": "Lautstärke der Musik",
     "Loudspeaker for Music Assistant": "Lautsprecher für Music Assistant",
