@@ -249,17 +249,15 @@ def command_for_install_user(args: list[str], install_user: str) -> list[str]:
     ]
 
 
-WEAK_POWER_MESSAGE = "The power supply is too weak. Check the power supply and cable, then try again."
-
-
-def power_is_weak(checks: int = 5, sleeper: Callable[[float], None] = time.sleep) -> bool:
-    """Low voltage every time we look: writing to the SD card now could damage files."""
-    for index in range(checks):
+def wait_for_steady_power(checks: int = 30, sleeper: Callable[[float], None] = time.sleep) -> bool:
+    """Start writing to the SD card in a good moment. Some players never have quite enough
+    voltage because of their wiring: after a minute the update goes ahead anyway."""
+    for _index in range(checks):
         if not under_voltage_now():
-            return False
-        if index < checks - 1:
-            sleeper(2.0)
-    return True
+            return True
+        sleeper(2.0)
+    print("Update: voltage is still low, going ahead")
+    return False
 
 
 def concise_error(error: BaseException) -> str:
@@ -310,8 +308,7 @@ def install_latest_release(
         )
     )
     try:
-        if power_is_weak():
-            raise RuntimeError(WEAK_POWER_MESSAGE)
+        wait_for_steady_power()
         runner(
             command_for_install_user(
                 ["git", "-C", install_dir, "fetch", "--force", "--tags", "origin"],

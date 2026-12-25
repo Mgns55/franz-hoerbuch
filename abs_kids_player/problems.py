@@ -13,7 +13,6 @@ import json
 import re
 import shutil
 import socket
-import subprocess
 import threading
 import time
 from dataclasses import dataclass
@@ -68,25 +67,6 @@ KINDS: dict[str, Kind] = {
         "The Raspberry Pi does not see the amplifier's sound card (MAX98357A), so Franz stays silent.",
         ("Restart Franz under System.",
          "If he stays silent: check the wires between amplifier and Raspberry Pi (unplug the power first)."))),
-    "power": Kind("sleep", True, Text(
-        "Mir fehlt Strom!", "Franz bekommt gerade zu wenig Strom",
-        "Der Raspberry Pi meldet in diesem Moment Unterspannung. Das kann zu Abstürzen, Aussetzern und beschädigten "
-        "Dateien führen.",
-        ("Netzteil mit 5 V und mindestens 2,5 A verwenden.",
-         "Ein kurzes, dickes Kabel nehmen und Adapter weglassen, wo es geht.",
-         "Den Stecker nicht ziehen, während ein Update läuft.")), Text(
-        "I need more power!", "Franz is not getting enough power right now",
-        "The Raspberry Pi reports low voltage at this moment. This can cause crashes, dropouts and damaged files.",
-        ("Use a power supply with 5 V and at least 2.5 A.",
-         "Use a short, thick cable and avoid adapters where you can.",
-         "Do not pull the plug while an update is running."))),
-    "power_before": Kind("thinking", False, Text(
-        "", "Der Strom war zwischendurch zu schwach",
-        "Seit dem letzten Start gab es mindestens einmal Unterspannung. Gerade ist alles in Ordnung.",
-        ("Kommt der Hinweis nach jedem Neustart wieder, Netzteil, Kabel und Adapter prüfen.",)), Text(
-        "", "The power was too weak at some point",
-        "There was low voltage at least once since the last start. Right now everything is fine.",
-        ("If this note comes back after every restart, check the power supply, cable and adapters.",))),
     "player": Kind("confused", True, Text(
         "Ich bin verwirrt!", "Das Player-Programm antwortet nicht",
         "Die Web-App läuft, aber das Programm für Display, Knöpfe und Ton meldet sich nicht.",
@@ -273,14 +253,6 @@ def sound_card_missing() -> bool:
         return True
 
 
-def throttled_bits() -> int:
-    try:
-        answer = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=3).stdout
-        return int(answer.strip().partition("=")[2], 16)
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return 0
-
-
 def uptime_seconds() -> float:
     try:
         return float(Path("/proc/uptime").read_text().split()[0])
@@ -297,11 +269,6 @@ def look_around() -> dict[str, str]:
         found["display"] = "/dev/spidev0.0 not found"
     if sound_card_missing():
         found["sound"] = "MAX98357A not in /proc/asound/cards"
-    bits = throttled_bits()
-    if bits & 0x1:
-        found["power"] = f"get_throttled = {bits:#x}"
-    elif bits & 0x10000:
-        found["power_before"] = f"get_throttled = {bits:#x}"
     try:
         free = shutil.disk_usage("/").free // (1024 * 1024)
         if free < 300:

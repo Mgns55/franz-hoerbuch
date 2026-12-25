@@ -90,11 +90,11 @@ class ProblemsTest(unittest.TestCase):
         real = Path.exists
         with mock.patch.object(problems, "on_raspberry_pi", return_value=True), \
              mock.patch.object(problems, "sound_card_missing", return_value=True), \
-             mock.patch.object(problems, "throttled_bits", return_value=0x50005), \
              mock.patch.object(problems, "uptime_seconds", return_value=9999.0), \
              mock.patch.object(Path, "exists", lambda p: False if str(p) == "/dev/spidev0.0" else real(p)):
             found = problems.look_around()
-        self.assertGreaterEqual(set(found), {"display", "sound", "power"})
+        self.assertGreaterEqual(set(found), {"display", "sound"})
+        self.assertFalse([code for code in problems.KINDS if "power" in code])     # nobody can act on it
         self.assertNotIn("player", found)            # explained by the missing display
 
     def test_page_has_the_cards(self):

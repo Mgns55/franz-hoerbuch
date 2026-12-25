@@ -109,11 +109,11 @@ class BootConfigTest(unittest.TestCase):
         self.assertFalse(bc.under_voltage_now(answer("0x50000")))
         self.assertFalse(bc.under_voltage_now(answer("0x0")))
 
-    def test_update_waits_for_steady_power(self):
+    def test_update_waits_for_steady_power_but_not_forever(self):
         with mock.patch.object(software_update, "under_voltage_now", side_effect=[True, False]):
-            self.assertFalse(software_update.power_is_weak(sleeper=lambda _s: None))
+            self.assertTrue(software_update.wait_for_steady_power(sleeper=lambda _s: None))
         with mock.patch.object(software_update, "under_voltage_now", return_value=True):
-            self.assertTrue(software_update.power_is_weak(sleeper=lambda _s: None))
+            self.assertFalse(software_update.wait_for_steady_power(sleeper=lambda _s: None))
 
 
 if __name__ == "__main__":
