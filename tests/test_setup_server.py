@@ -197,7 +197,7 @@ class SetupServerTest(unittest.TestCase):
         self.assertIn('class="transport hidden"', html)
         self.assertIn('class="volume-form hidden"', html)
         self.assertIn('action="/player"', html)
-        self.assertIn("Choose a book on the player", html)
+        self.assertIn("Choose a book below or on the player", html)
 
     def test_player_status_value_shows_play_button_when_paused(self) -> None:
         html = render_player_status_value(

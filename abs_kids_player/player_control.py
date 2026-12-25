@@ -17,6 +17,7 @@ STATE_DIR = Path.home() / ".local" / "state" / "abs-kids-player"
 STATUS_PATH = STATE_DIR / "web-player-status.json"
 COMMANDS_PATH = STATE_DIR / "web-player-commands.json"
 CHAPTERS_NAME = "web-player-chapters.json"
+NEXT_BOOK_NAME = "next-book.json"
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,8 @@ class WebPlayerStatus:
     music_title: str = ""
     music_artist: str = ""
     music_volume: int = 0
+    next_id: str = ""                  # the book that starts when this one has ended
+    next_title: str = ""
 
     @property
     def has_session(self) -> bool:
@@ -98,6 +101,8 @@ def load_web_player_status() -> WebPlayerStatus:
         music_title=str(data.get("music_title", "")),
         music_artist=str(data.get("music_artist", "")),
         music_volume=clamp_int(data.get("music_volume"), 0, 100, 0),
+        next_id=str(data.get("next_id", "")),
+        next_title=str(data.get("next_title", "")),
     )
 
 
@@ -120,6 +125,28 @@ def load_web_player_chapters() -> dict[str, Any]:
     except (OSError, json.JSONDecodeError):
         data = None
     return data if isinstance(data, dict) and isinstance(data.get("chapters"), list) else {"itemId": "", "chapters": []}
+
+
+def save_next_book(book_id: str, title: str = "") -> None:
+    """On the SD card, so the choice survives switching Franz off."""
+    path = status_path().with_name(NEXT_BOOK_NAME)
+    try:
+        if not book_id:
+            path.unlink(missing_ok=True)
+            return
+        ensure_storage_directory(path.parent)
+        path.write_text(json.dumps({"id": book_id, "title": title}, ensure_ascii=False), encoding="utf-8")
+        finalize_storage_file(path)
+    except OSError as error:
+        print(f"Next book could not be saved: {error}")
+
+
+def load_next_book() -> tuple[str, str]:
+    try:
+        data = json.loads(status_path().with_name(NEXT_BOOK_NAME).read_text(encoding="utf-8"))
+        return str(data["id"]), str(data.get("title", ""))
+    except (OSError, ValueError, KeyError, TypeError):
+        return "", ""
 
 
 def queue_web_player_command(action: str, value: int | None = None, text: str = "") -> WebPlayerCommand:

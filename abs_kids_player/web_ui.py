@@ -376,6 +376,43 @@ main.app-main {
 .wave i:nth-child(3) { animation-delay: -.6s !important; }
 @keyframes wave { to { transform: scaleY(1); } }
 
+/* ---------- books ---------- */
+.book-open {
+  width: 100%; margin-top: 16px; padding: 12px 16px; min-height: 60px; display: flex; align-items: center; gap: 12px; text-align: left;
+  border: 0; border-radius: var(--r-l); background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow-m); font-family: inherit;
+  transition: transform .15s var(--ease);
+}
+.book-open:active { transform: scale(.98); }
+.book-open .row-text { flex: 1; min-width: 0; }
+.book-open strong { display: block; font-size: 16px; font-weight: 600; }
+.book-open small { display: block; font-size: 14px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-open small[hidden] { display: none; }
+.book-open > .icon { width: 18px; height: 18px; color: var(--text-3); transform: rotate(-90deg); }
+.sheet.tall { height: min(88dvh, 860px); max-height: none; }
+.book-search { padding: 12px 16px 8px; }
+.book-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px calc(16px + var(--safe-bottom)); }
+.book-list h3 { margin: 16px 12px 6px; font-size: 14px; font-weight: 600; color: var(--text-3); }
+.book { border-radius: var(--r-m); transition: background .25s var(--ease); }
+.book.is-open { background: var(--purple-soft); }
+.book-head {
+  width: 100%; min-height: 76px; padding: 8px 12px; display: flex; align-items: center; gap: 14px; text-align: left;
+  border: 0; border-radius: var(--r-m); background: none; color: var(--text); font-family: inherit; transition: transform .12s;
+}
+.book-head:active { transform: scale(.985); }
+.book-art { position: relative; width: 60px; height: 60px; flex: none; border-radius: 12px; overflow: hidden; background: #2c1650; display: grid; place-items: center; }
+.book-art img { width: 42px; height: auto; }
+.book-art .book-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.book-art .book-cover.is-loaded { opacity: 1; }
+.book-text { flex: 1; min-width: 0; }
+.book-text strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.book-text > span:not(.meter) { display: block; font-size: 14px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-text small { display: block; font-size: 13px; font-weight: 600; color: var(--purple-ink); }
+.book-text small:empty { display: none; }
+.book-text .meter { display: block; height: 4px; margin-top: 5px; }
+.book-choice { display: flex; gap: 10px; padding: 4px 12px 12px; overflow: hidden; }
+.book-choice .btn { flex: 1; padding: 0 10px; }
+.book-none { margin: 40px 20px; text-align: center; color: var(--text-2); }
+
 /* ---------- music from Music Assistant ---------- */
 .music {
   display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
@@ -1261,6 +1298,7 @@ SCRIPT = r"""
     renderLivePlayerTime();
   }
   function applyPlayerStatus(status) {
+    status = withChosen(status);
     if (jump && latest) {
       if (Date.now() > jump.until || status.itemId !== jump.itemId) { jump = null; }
       else if (Math.abs(livePosition(status) - livePosition(latest)) < 6) { jump = null; }
@@ -1302,6 +1340,7 @@ SCRIPT = r"""
       if (chapterData && status.itemId === chapterData.itemId) { markChapter(chapterAt(livePosition(status))); } else { closeChapters(); }
     }
     applyMusic(status);
+    applyNext(status);
     setCover(status);
     updateBuddy();
     if (status.hasSession && actionInput && actionButton) {
@@ -1399,6 +1438,178 @@ SCRIPT = r"""
     });
   }
 
+  /* ---------- sheets from below ---------- */
+  function slideUp(box) {
+    box.showModal();
+    move(box, [{transform: "translateY(100%)"}, {transform: "none"}], {duration: 420, easing: SOFT});
+  }
+  function slideDown(box) {
+    if (!box || !box.open) { return; }
+    var slide = move(box, [{transform: "none"}, {transform: "translateY(100%)"}], {duration: 240, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards"});
+    if (slide) { slide.onfinish = function () { box.close(); slide.cancel(); }; } else { box.close(); }
+  }
+  function prepareSheet(box, closer) {
+    closer.addEventListener("click", function () { slideDown(box); });
+    box.addEventListener("cancel", function (event) { event.preventDefault(); slideDown(box); });
+    box.addEventListener("click", function (event) { if (event.target === box) { slideDown(box); } });
+  }
+
+  /* ---------- books ---------- */
+  var shelf = $("[data-books]");
+  var books = [];
+  var openBook = "";
+  var chosen = null;                   /* waiting for the player: {id, title, author, cover, until} */
+  function make(tag, name, text) {
+    var element = document.createElement(tag);
+    if (name) { element.className = name; }
+    if (text !== undefined) { element.textContent = text; }
+    return element;
+  }
+  function plain(text) { return String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function bookState(book) {
+    if (latest && latest.hasSession && latest.itemId === book.id) { return T.playingNow; }
+    if (latest && latest.nextId === book.id) { return T.upNext; }
+    if (book.finished) { return T.finished; }
+    if (book.position > 0 && book.duration > book.position) { return T.left.replace("{t}", formatDuration(book.duration - book.position)); }
+    return "";
+  }
+  function bookRow(book) {
+    var row = make("div", "book");
+    row.setAttribute("data-book", book.id);
+    var head = make("button", "book-head");
+    head.type = "button";
+    head.setAttribute("aria-expanded", "false");
+    var art = make("span", "book-art");
+    var franz = make("img"); franz.src = "/assets/franz/play-dark.png"; franz.alt = "";
+    art.appendChild(franz);
+    if (book.cover) {
+      var cover = make("img", "book-cover"); cover.loading = "lazy"; cover.alt = "";
+      cover.onload = function () { cover.classList.add("is-loaded"); };
+      cover.onerror = function () { cover.remove(); };
+      cover.src = book.cover;
+      art.appendChild(cover);
+    }
+    head.appendChild(art);
+    var text = make("span", "book-text");
+    text.appendChild(make("strong", "", book.title));
+    if (book.author) { text.appendChild(make("span", "", book.author)); }
+    text.appendChild(make("small", "", bookState(book)));
+    if (book.position > 0 && book.duration > 0) {
+      var bar = make("span", "meter"); var fill = make("i"); fill.style.width = Math.round(100 * book.position / book.duration) + "%";
+      bar.appendChild(fill); text.appendChild(bar);
+    }
+    head.appendChild(text);
+    head.addEventListener("click", function () { toggleBook(row, book); });
+    row.appendChild(head);
+    return row;
+  }
+  function toggleBook(row, book) {
+    haptic();
+    var old = $(".book-choice", shelf);
+    if (old) {
+      old.parentElement.firstChild.setAttribute("aria-expanded", "false");
+      old.parentElement.classList.remove("is-open");
+      old.remove();
+      if (openBook === book.id) { openBook = ""; return; }
+    }
+    openBook = book.id;
+    row.classList.add("is-open");
+    row.firstChild.setAttribute("aria-expanded", "true");
+    var choice = make("div", "book-choice");
+    var now = make("button", "btn yellow", T.listenNow);
+    now.type = "button";
+    now.addEventListener("click", function () { playBook(book); });
+    choice.appendChild(now);
+    if (latest && latest.hasSession && latest.itemId !== book.id) {
+      var waiting = latest.nextId === book.id;
+      var later = make("button", "btn secondary", waiting ? T.notNext : T.listenNext);
+      later.type = "button";
+      later.addEventListener("click", function () { nextBook(waiting ? null : book); });
+      choice.appendChild(later);
+    }
+    row.appendChild(choice);
+    move(choice, [{height: "0px", opacity: 0}, {height: choice.offsetHeight + "px", opacity: 1}], {duration: 260, easing: SOFT});
+    choice.scrollIntoView({block: "nearest", behavior: calm.matches ? "auto" : "smooth"});
+  }
+  function fillBooks() {
+    var list = $("[data-book-list]");
+    var words = plain($("[data-book-search]").value).split(/\s+/).filter(Boolean);
+    list.textContent = "";
+    openBook = "";
+    function group(title, some) {
+      if (!some.length) { return; }
+      if (title) { list.appendChild(make("h3", "", title)); }
+      some.forEach(function (book) { list.appendChild(bookRow(book)); });
+    }
+    if (words.length) {
+      var hits = books.filter(function (book) {
+        var text = plain(book.title + " " + book.author);
+        return words.every(function (word) { return text.indexOf(word) >= 0; });
+      });
+      group("", hits);
+      if (!hits.length) { list.appendChild(make("p", "book-none", T.noHits)); }
+    } else {
+      var begun = books.filter(function (book) { return book.position > 0; });
+      group(T.goOn, begun);
+      group(begun.length ? T.allBooks : "", books.filter(function (book) { return !(book.position > 0); }));
+      if (!books.length) { list.appendChild(make("p", "book-none", T.noBooks)); }
+    }
+    list.scrollTop = 0;
+  }
+  function openBooks() {
+    if (!shelf || !shelf.showModal) { return; }
+    haptic();
+    fetch("/library", {credentials: "same-origin", cache: "no-store"})
+      .then(function (response) { if (!response.ok) { throw new Error(); } return response.json(); })
+      .then(function (data) {
+        if (shelf.open) { return; }
+        books = data.books;
+        $("[data-book-search]").value = "";
+        slideUp(shelf);
+        fillBooks();
+      })
+      .catch(function () { showToast(T.unreachable, true); });
+  }
+  function playBook(book) {
+    haptic();
+    if (!latest.hasSession || latest.itemId !== book.id) {
+      chosen = {id: book.id, title: book.title, author: book.author, cover: book.cover.replace("&small=1", ""), until: Date.now() + 20000};
+    }
+    postPlayer({action: "play_book", item: book.id});
+    slideDown(shelf);
+    applyPlayerStatus(latest);
+  }
+  function nextBook(book) {
+    haptic();
+    latest.nextId = book ? book.id : "";
+    latest.nextTitle = book ? book.title : "";
+    applyNext(latest);
+    postPlayer({action: "next_book", item: latest.nextId}).then(function () { showToast(book ? T.nextSet : T.nextOff); });
+    slideDown(shelf);
+    var line = $("[data-next-line]");
+    if (book) { move(line, [{opacity: 0, transform: "translateY(8px)"}, {opacity: 1, transform: "none"}], {duration: 360, delay: 200, easing: SOFT, fill: "backwards"}); }
+  }
+  function applyNext(status) {
+    $("[data-next-line]").hidden = !status.nextId;
+    $("[data-next-title]").textContent = status.nextTitle || "";
+  }
+  /* The player needs a few seconds to fetch a book: show it at once and wait for it. */
+  function withChosen(status) {
+    if (!chosen) { return status; }
+    if (status.itemId === chosen.id || Date.now() > chosen.until) { chosen = null; return status; }
+    var shown = {};
+    Object.keys(status).forEach(function (key) { shown[key] = status[key]; });
+    shown.hasSession = true; shown.title = chosen.title; shown.author = chosen.author;
+    shown.itemId = chosen.id; shown.coverUrl = chosen.cover; shown.chapter = T.fetching;
+    shown.chapterCount = 0; shown.isPlaying = false; shown.currentTime = 0; shown.duration = 0;
+    return shown;
+  }
+  if (shelf) {
+    $("[data-books-open]").addEventListener("click", openBooks);
+    $("[data-book-search]").addEventListener("input", fillBooks);
+    prepareSheet(shelf, $("[data-books-close]"));
+  }
+
   /* ---------- chapters ---------- */
   var sheet = $("[data-chapters]");
   var chapterData = null;
@@ -1453,19 +1664,14 @@ SCRIPT = r"""
         chapterData = data;
         fillChapters();
         markChapter(chapterAt(livePosition(latest)));
-        sheet.showModal();
+        slideUp(sheet);
         var now = $(".is-now", sheet);
         var list = $("[data-chapter-list]");
         if (now) { list.scrollTop = now.offsetTop - list.offsetTop - list.clientHeight / 3; }
-        move(sheet, [{transform: "translateY(100%)"}, {transform: "none"}], {duration: 420, easing: SOFT});
       })
       .catch(function () { showToast(T.unreachable, true); });
   }
-  function closeChapters() {
-    if (!sheet || !sheet.open) { return; }
-    var slide = move(sheet, [{transform: "none"}, {transform: "translateY(100%)"}], {duration: 240, easing: "cubic-bezier(.4, 0, 1, 1)"});
-    if (slide) { slide.onfinish = function () { sheet.close(); }; } else { sheet.close(); }
-  }
+  function closeChapters() { slideDown(sheet); }
   function chooseChapter(index) {
     var chapter = chapterData.chapters[index];
     if (!latest || latest.itemId !== chapterData.itemId) { closeChapters(); return; }
@@ -1483,9 +1689,7 @@ SCRIPT = r"""
   }
   if (sheet) {
     $("[data-chapters-open]").addEventListener("click", openChapters);
-    $("[data-chapters-close]").addEventListener("click", closeChapters);
-    sheet.addEventListener("cancel", function (event) { event.preventDefault(); closeChapters(); });
-    sheet.addEventListener("click", function (event) { if (event.target === sheet) { closeChapters(); } });
+    prepareSheet(sheet, $("[data-chapters-close]"));
   }
 
   function updateMiniPlayer() {
@@ -1891,4 +2095,18 @@ SCRIPT_TEXTS = {
     "charging": "charging",
     "music": "Music",
     "chapter": "Chapter",
+    "playingNow": "Playing now",
+    "upNext": "Up next",
+    "finished": "Finished",
+    "left": "{t} left",
+    "listenNow": "Listen now",
+    "listenNext": "Listen next",
+    "notNext": "Not next",
+    "nextSet": "Starts after this book",
+    "nextOff": "Nothing planned next",
+    "goOn": "Go on listening",
+    "allBooks": "All books",
+    "noHits": "No book found",
+    "noBooks": "No books here yet. Is Audiobookshelf connected?",
+    "fetching": "Franz is getting the book",
 }

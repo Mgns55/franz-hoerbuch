@@ -25,6 +25,7 @@ from .audio_cache import AudioCache, cache_dir as audio_cache_dir
 from .listening_log import summarize as summarize_listening
 from .api import AudiobookshelfClient, AudiobookshelfError, client_from_config
 from .bluetooth_audio import connected_bluetooth_audio_device
+from .library_cache import load_cached_books
 from .config import (
     LIBRARY_SORT_ADDED,
     LIBRARY_SORT_AUTHOR,
@@ -123,9 +124,12 @@ IPHONE_SPLASHES = (
 SPLASH_BACKGROUND = "#FCF7F1"
 COVER_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 COVER_CACHE_ITEMS = 6
+THUMB_WIDTH, THUMB_CACHE_ITEMS = 160, 150        # small covers of the book list, about 8 kB each
 COVER_TIMEOUT_SECONDS = 6
 _cover_cache: dict[str, tuple[bytes, str]] = {}
+_thumb_cache: dict[str, tuple[bytes, str]] = {}
 _cover_lock = threading.Lock()
+_thumb_slots = threading.Semaphore(3)            # a fast scroll must not disturb the player
 APP_TITLE = "Franz and Franz Pro"          # "Franz und Franz Pro" on the German page
 
 
@@ -215,6 +219,11 @@ PAGE = """<!doctype html>
   <dialog class="sheet" data-chapters aria-labelledby="chapters-title">
     <div class="sheet-head"><h2 id="chapters-title">Chapters</h2><button class="btn secondary small" type="button" data-chapters-close>Done</button></div>
     <ol class="chapter-list" data-chapter-list></ol>
+  </dialog>
+  <dialog class="sheet tall" data-books aria-labelledby="books-title">
+    <div class="sheet-head"><h2 id="books-title">Books</h2><button class="btn secondary small" type="button" data-books-close>Done</button></div>
+    <div class="book-search"><input class="field" type="search" data-book-search aria-label="Search title or author" placeholder="Search title or author" autocomplete="off" autocapitalize="off" enterkeyhint="search"></div>
+    <div class="book-list" data-book-list></div>
   </dialog>
   <div class="toast" data-toast role="status" aria-live="polite">{icon_check}<span></span></div>
   <template id="icon-play">{icon_play}</template>
@@ -325,6 +334,9 @@ class SetupHandler(BaseHTTPRequestHandler):
         if path == "/player/status":
             self.send_player_status_json()
             return
+        if path == "/library":
+            self.send_json(library_payload())
+            return
         if path == "/system/vitals":
             self.send_json(vitals())
             return
@@ -376,7 +388,8 @@ class SetupHandler(BaseHTTPRequestHandler):
 
     def send_cover(self) -> None:
         item_id = parse_qs(urlparse(self.path).query).get("id", [""])[0]
-        cover = load_cover(item_id)
+        small = parse_qs(urlparse(self.path).query).get("small", [""])[0] == "1"
+        cover = load_thumbnail(item_id) if small else load_cover(item_id)
         if cover is None:
             self.send_response(404)
             self.send_header("Cache-Control", "no-store")
@@ -527,6 +540,11 @@ class SetupHandler(BaseHTTPRequestHandler):
 
         if action in {"play", "pause"}:
             queue_web_player_command(action)
+            self.send_player_command_response()
+            return
+
+        if action in {"play_book", "next_book"}:
+            queue_web_player_command(action, text=one(fields, "item")[:200])
             self.send_player_command_response()
             return
 
@@ -1579,6 +1597,11 @@ def render_status_panel(
     return f"""
     {render_music_card(status)}
     {render_player_status_value(status, csrf_token)}
+    <button class="book-open" type="button" data-books-open aria-haspopup="dialog">
+      <span class="tile-icon">{web_ui.icon("book")}</span>
+      <span class="row-text"><strong>Choose a book</strong><small data-next-line{"" if status.next_id else " hidden"}><span>Up next:</span> <span data-next-title>{html.escape(status.next_title)}</span></small></span>
+      {web_ui.icon("chevron")}
+    </button>
     <div class="quick{"" if status.has_session or status.music in ("playing", "paused") else " hidden"}" data-listening-only>
       <div class="quick-card">
         <div class="quick-head"><span class="tile-icon night">{web_ui.icon("moon")}</span><strong>Night timer</strong><span class="meta" data-sleep-meta></span></div>
@@ -1681,7 +1704,7 @@ def render_player_status_value(status: WebPlayerStatus, csrf_token: str = "") ->
       <button class="eyebrow chapter-open" type="button" data-chapters-open aria-haspopup="dialog"{"" if has and status.chapter_count > 1 else " disabled"}><span data-now-playing-chapter>{html.escape(status.chapter) if has else ""}</span>{web_ui.icon("chevron")}</button>
       <h2 class="stage-title" data-now-playing-title>{title}</h2>
       <p class="stage-author" data-now-playing-author>{html.escape(status.author) if has else ""}</p>
-      <p class="stage-hint{idle_hidden}" data-idle-only>Choose a book on the player with the menu knob – it shows up here.</p>
+      <p class="stage-hint{idle_hidden}" data-idle-only>Choose a book below or on the player with the menu knob.</p>
       <div class="progress{hidden_class}" data-session-only>
         <div class="scrub"><div class="progress-track"><div class="progress-fill" data-progress-fill style="width:{progress:.2f}%"></div></div>
         <input class="scrubber" data-scrubber type="range" min="0" max="{int(max(status.duration, 1))}" value="{int(position)}" step="1" aria-label="Position in the book"></div>
@@ -2239,6 +2262,26 @@ def player_status_payload(status: WebPlayerStatus) -> dict:
         "musicTitle": status.music_title,
         "musicArtist": status.music_artist,
         "musicVolume": status.music_volume,
+        "nextId": status.next_id,
+        "nextTitle": status.next_title,
+    }
+
+
+def library_payload() -> dict:
+    """The books as the player's menu has them (it writes them down after every look at the server)."""
+    return {
+        "books": [
+            {
+                "id": book.id,
+                "title": book.display_title,
+                "author": book.author,
+                "duration": book.duration,
+                "position": book.current_time if book.has_play_history else 0,
+                "finished": book.finished,
+                "cover": f"{cover_url(book.id)}&small=1" if cover_url(book.id) else "",
+            }
+            for book in load_cached_books(load_config())
+        ]
     }
 
 
@@ -2248,10 +2291,19 @@ def load_cover(item_id: str) -> tuple[bytes, str] | None:
     The phone cannot ask Audiobookshelf itself (it has no token), so the player
     passes the picture through.
     """
+    return fetch_cover(item_id, 640, _cover_cache, COVER_CACHE_ITEMS)
+
+
+def load_thumbnail(item_id: str) -> tuple[bytes, str] | None:
+    with _thumb_slots:
+        return fetch_cover(item_id, THUMB_WIDTH, _thumb_cache, THUMB_CACHE_ITEMS)
+
+
+def fetch_cover(item_id: str, width: int, cache: dict, cache_items: int) -> tuple[bytes, str] | None:
     if not item_id or not COVER_ID_PATTERN.match(item_id):
         return None
     with _cover_lock:
-        cached = _cover_cache.get(item_id)
+        cached = cache.get(item_id)
     if cached is not None:
         return cached
     config = load_config()
@@ -2259,7 +2311,7 @@ def load_cover(item_id: str) -> tuple[bytes, str] | None:
         return None
     try:
         client = client_from_config(config, AudiobookshelfClient)
-        url = client.authenticated_media_url(f"/api/items/{item_id}/cover?width=640&format=jpeg")
+        url = client.authenticated_media_url(f"/api/items/{item_id}/cover?width={width}&format=jpeg")
         with urllib.request.urlopen(url, timeout=COVER_TIMEOUT_SECONDS) as response:
             body = response.read(4 * 1024 * 1024 + 1)
             content_type = response.headers.get_content_type() or "image/jpeg"
@@ -2269,9 +2321,9 @@ def load_cover(item_id: str) -> tuple[bytes, str] | None:
     if not body or len(body) > 4 * 1024 * 1024 or not content_type.startswith("image/"):
         return None
     with _cover_lock:
-        if len(_cover_cache) >= COVER_CACHE_ITEMS:
-            _cover_cache.pop(next(iter(_cover_cache)))
-        _cover_cache[item_id] = (body, content_type)
+        if len(cache) >= cache_items:
+            cache.pop(next(iter(cache)))
+        cache[item_id] = (body, content_type)
     return body, content_type
 
 
@@ -2373,6 +2425,7 @@ def player_status_event_signature(payload: dict) -> str:
         "output": payload.get("output"),
         "sleepTimer": payload.get("sleepTimer"),
         "chapterCount": payload.get("chapterCount"),
+        "nextId": payload.get("nextId"),
         "music": [payload.get(key) for key in ("music", "musicTitle", "musicArtist", "musicVolume")],
     }
     return json.dumps(important, sort_keys=True, separators=(",", ":"))

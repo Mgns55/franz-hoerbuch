@@ -73,7 +73,9 @@ from .network import device_display_name, get_lan_ip
 from .player_control import (
     WebPlayerStatus,
     consume_web_player_commands,
+    load_next_book,
     queue_web_player_command,
+    save_next_book,
     save_web_player_chapters,
     save_web_player_status,
 )
@@ -418,6 +420,8 @@ EASTER_EGG_FRAMES = {
 EASTER_EGG_FACE_SECONDS = 3.5
 # Nacht-Timer chosen on the setup page: None = nothing pending, "" = off, "15" / "30" / "chapter"
 PENDING_SLEEP_REQUEST: dict = {"value": None}
+PENDING_BOOK: dict = {"id": ""}                        # chosen on the web page, or next in line
+NEXT_BOOK: dict = {"id": "", "title": ""}              # starts when the present book has ended
 PENDING_MUSIC: list[tuple[str, int | None]] = []       # from the web page: (action, value)
 WEB_SEEK_LIMIT_SECONDS = 600
 # "speaker" / "headphones" requested from the setup page or Home Assistant, handled by the main loop
@@ -966,6 +970,8 @@ def web_status_for_playback(
         music_title=STATUS_EXTRAS["music"].title,
         music_artist=STATUS_EXTRAS["music"].artist,
         music_volume=STATUS_EXTRAS["music"].volume,
+        next_id=NEXT_BOOK["id"],
+        next_title=NEXT_BOOK["title"],
     )
     if playback.session is None:
         return WebPlayerStatus(volume_percent=volume_percent, muted=muted or volume_percent <= 0, **extras)
@@ -1038,6 +1044,33 @@ def pause_and_publish_playback(
     publish_web_player_status(playback, volume_percent, muted, force=True)
 
 
+def set_next_book(book: Book | None) -> None:
+    NEXT_BOOK.update(id=book.id if book else "", title=book.display_title if book else "")
+    save_next_book(NEXT_BOOK["id"], NEXT_BOOK["title"])
+
+
+def pending_book_command(menu: ApplianceMenu, playback: GStreamerPlayback) -> MenuCommand | None:
+    """The book chosen on the web page as the command the menu would give."""
+    book_id, PENDING_BOOK["id"] = PENDING_BOOK["id"], ""
+    book = next((book for book in menu.books if book.id == book_id), None)
+    if book is None:
+        return None
+    if NEXT_BOOK["id"] == book.id:
+        set_next_book(None)
+    if playback.session is not None and playback.session.library_item_id == book.id:
+        if not playback.is_playing:
+            playback.resume(sync=False)
+        menu.set_session(playback.session, is_playing=True)
+        menu.update_playback(playback.current_time, True)
+        return None
+    if playback.is_playing:
+        playback.pause(sync=True)                          # keep the place in the present book
+    return MenuCommand(
+        CommandType.PLAY_BOOK, book_id=book.id, start_over=book.finished,
+        resume_time=book.current_time if book.has_play_history else 0,
+    )
+
+
 def handle_web_player_commands(
     playback: GStreamerPlayback,
     menu: ApplianceMenu,
@@ -1091,6 +1124,22 @@ def handle_web_player_commands(
                 changed = True
             continue
 
+        if command.action == "play_book":
+            if any(book.id == command.text for book in menu.books):
+                PENDING_BOOK["id"] = command.text
+                if volume_percent <= 0 or muted:           # chosen to be heard
+                    volume_percent = volume_percent or DEFAULT_UNMUTE_VOLUME_PERCENT
+                    muted = False
+                    playback.set_volume_state(volume_percent, muted)
+                changed = True
+            continue
+
+        if command.action == "next_book":
+            book = next((book for book in menu.books if book.id == command.text), None)
+            set_next_book(book)
+            changed = True
+            continue
+
         if command.action in ("music_play", "music_pause", "music_volume"):
             PENDING_MUSIC.append((command.action, command.value))
             continue
@@ -1109,6 +1158,8 @@ def handle_web_player_commands(
                 playback.pause(sync=True)
             playback.stop()
             clear_last_playback()
+            set_next_book(None)                            # it belonged to the other library
+            PENDING_BOOK["id"] = ""
             menu.set_books([])
             menu.reset_to_library()
             changed = True
@@ -1385,6 +1436,7 @@ def run_oled_service(
         menu.set_bluetooth_enabled(False)
         menu.set_bluetooth_connected(False)
         menu.set_startup_resume(load_player_state())
+        NEXT_BOOK["id"], NEXT_BOOK["title"] = load_next_book()
         books_error_frame: DisplayFrame | None = None
         cached_home_frame: DisplayFrame | None = None
         home_frame_loaded_at = 0.0
@@ -1827,6 +1879,14 @@ def run_oled_service(
                     overlay_frame = egg_face
                     overlay_until = now + EASTER_EGG_FACE_SECONDS
                     egg_face = None
+                if PENDING_BOOK["id"] and not playback_loading and menu.books:
+                    book_command = pending_book_command(menu, playback)
+                    if book_command is not None:
+                        commands = [*commands, book_command]
+                    last_input_at = now                    # show on the display what is coming
+                    if sleep_timer.wake():
+                        menu.dismiss_sleep_confirmation()
+                    menu_changed = True
                 for command in commands:
                     if command.type == CommandType.SET_SLEEP_TIMER:
                         manual_sleep_timer.set(command.sleep_choice, playback.session, playback.current_time)
@@ -2080,7 +2140,17 @@ def run_oled_service(
                 )
                 if online or offline_library:
                     if playback.session is not None and not playback_loading:
+                        was_playing = playback.is_playing
                         playback_error_frame = poll_playback_safely(playback)
+                        if (
+                            was_playing
+                            and playback.session is None
+                            and playback_error_frame is None
+                            and NEXT_BOOK["id"]
+                            and manual_sleep_timer.choice != "chapter"      # "until the end of the chapter" is over now
+                        ):
+                            PENDING_BOOK["id"] = NEXT_BOOK["id"]
+                            manual_sleep_timer.session_id = ""             # 15/30 minutes go on in the next book
                         if playback_error_frame is not None:
                             overlay_frame = playback_error_frame
                             overlay_until = now + PROBLEM_SECONDS
