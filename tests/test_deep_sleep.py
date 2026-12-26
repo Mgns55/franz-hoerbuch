@@ -56,7 +56,9 @@ class DeepSleepTest(unittest.TestCase):
         for asleep in (True, False):
             status = player_control.WebPlayerStatus(asleep=asleep)
             page = setup_server.render_status_panel(WifiStatus(True, "Z"), (True, "ok"), status)
-            self.assertEqual('class="book-rest asleep"' in page, asleep)
+            self.assertEqual('data-asleep="1"' in page, asleep)
+            self.assertEqual("/assets/franz/sleep-dark.png" in page.split("data-buddy")[1].split("</button>")[0], asleep)
+            self.assertNotIn("data-wake", page)
 
 
 class ReleaseTest(unittest.TestCase):

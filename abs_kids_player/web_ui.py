@@ -324,11 +324,16 @@ main.app-main {
 .buddy-body { display: block; transform-origin: 50% 92%; }
 .buddy img { display: block; width: 100%; height: auto; }
 .stage[data-playing="1"] .buddy-body { animation: bob 1.7s ease-in-out infinite; }
-.stage[data-night="1"] .buddy-body { animation: breathe 4.5s ease-in-out infinite; }
+.stage[data-night="1"] .buddy-body, .stage[data-asleep="1"] .buddy-body { animation: breathe 4.5s ease-in-out infinite; }
 @keyframes bob { 0%, 100% { transform: rotate(-5deg); } 25%, 75% { transform: translateY(-4px); } 50% { transform: rotate(5deg); } }
 @keyframes breathe { 50% { transform: scale(1.03, .96); } }
 .buddy-z { position: absolute; right: 26px; top: -2px; display: none; color: #fff; font: 700 17px/1 var(--font-display); }
-.stage[data-night="1"] .buddy-z { display: block; }
+.stage[data-night="1"] .buddy-z, .stage[data-asleep="1"] .buddy-z { display: block; }
+/* deep sleep: the display is off, so Franz snores a little louder and the cover rests in the dark */
+.stage[data-asleep="1"] .buddy-z { font-size: 24px; }
+.stage[data-asleep="1"] .buddy-z i + i { font-size: 18px; }
+.cover img[data-cover] { transition: opacity .5s var(--ease), filter .6s var(--ease); }
+.stage[data-asleep="1"] .cover img[data-cover] { filter: brightness(.62) saturate(.8); }
 .buddy-z i { position: absolute; font-style: normal; opacity: 0; animation: snooze 4.5s ease-out infinite; }
 .buddy-z i + i { animation-delay: 2.2s; font-size: 13px; }
 @keyframes snooze { 15% { opacity: .95; } 80%, 100% { opacity: 0; transform: translate(-10px, -34px) scale(1.25); } }
@@ -472,8 +477,6 @@ main.app-main {
 .music.is-big .music-volume { width: 100%; padding: 0 4px; }
 .tab-panel.is-flying > .music { animation: none; }
 .book-rest { margin-top: 16px; padding: 10px 14px 10px 12px; display: flex; align-items: center; gap: 12px; border-radius: var(--r-l); background: var(--bg-elev); box-shadow: var(--shadow-m); }
-.book-rest.asleep { margin: 0 0 14px; }
-.book-rest.asleep strong { white-space: normal; }
 .book-rest .book-art { width: 48px; height: 48px; }
 .book-rest .row-text { flex: 1; min-width: 0; }
 .book-rest small { display: block; font-size: 13px; color: var(--text-3); }
@@ -509,6 +512,7 @@ input[type="range"].scrubber {
 .scrubber::-webkit-slider-thumb {
   -webkit-appearance: none; width: 30px; height: 44px; border: 0;
   background: radial-gradient(circle, #fff 0 6.5px, transparent 7.2px); transition: transform .2s var(--bounce);
+  border-radius: 0; box-shadow: none;          /* iPhone gives the handle a shadow of its own: a grey box */
 }
 .scrubber:active::-webkit-slider-thumb { transform: scale(1.6); }
 .scrubber::-moz-range-track { background: none; }
@@ -926,6 +930,7 @@ SCRIPT = r"""
   var tabPanels = document.querySelectorAll("[data-tab-panel]");
   var tabStorageKey = "chapter-admin-tab";
   var latest = null;
+  var awakeUntil = 0;                  /* touched here: awake, although the player has not said so yet */
   var pendingPlaybackAction = null;
   var volumeTimer = null;
   var volumeTouchedAt = 0;
@@ -1104,7 +1109,7 @@ SCRIPT = r"""
   }
   function updateBuddy() {
     if (Date.now() < buddyBusyUntil || !latest || !latest.hasSession) { return; }
-    showBuddy(latest.sleepTimer ? "sleep" : (latest.isPlaying ? "play" : "normal"));
+    showBuddy(latest.asleep || latest.sleepTimer ? "sleep" : (latest.isPlaying ? "play" : "normal"));
   }
   function sendNotes(count) {
     var wrap = $(".cover-wrap");
@@ -1132,6 +1137,7 @@ SCRIPT = r"""
     var greeting = 0;
     buddy.addEventListener("click", function () {
       haptic();
+      if (latest && latest.asleep) { postPlayer({action: "wake"}); }
       buddyBusyUntil = Date.now() + 1500;
       showBuddy(greetings[greeting]);
       greeting = (greeting + 1) % greetings.length;
@@ -1255,6 +1261,8 @@ SCRIPT = r"""
   }
   function postPlayer(fields) {
     fields["csrf_token"] = csrfToken;
+    awakeUntil = Date.now() + 4000;
+    if (latest && latest.asleep) { applyPlayerStatus(latest); }
     return post("/player", encodeForm(fields)).then(function () {
       window.setTimeout(refreshPlayerStatus, 300);
       window.setTimeout(refreshPlayerStatus, 1200);
@@ -1366,6 +1374,7 @@ SCRIPT = r"""
   }
   function applyPlayerStatus(status) {
     status = withChosen(status);
+    if (Date.now() < awakeUntil) { status.asleep = false; }     // just touched: Franz wakes at once
     if (jump && latest) {
       if (Date.now() > jump.until || status.itemId !== jump.itemId) { jump = null; }
       else if (Math.abs(livePosition(status) - livePosition(latest)) < 6) { jump = null; }
@@ -1384,6 +1393,9 @@ SCRIPT = r"""
     if (stage) {
       stage.setAttribute("data-has-session", status.hasSession ? "1" : "0");
       stage.setAttribute("data-playing", status.isPlaying ? "1" : "0");
+      stage.setAttribute("data-asleep", status.asleep ? "1" : "0");
+      buddy.setAttribute("aria-label", status.asleep ? T.wakeFranz : T.helloFranz);
+      $(".franz-play").src = "/assets/franz/" + (status.asleep ? "sleep" : "play") + "-dark.png";
       stage.setAttribute("data-night", status.hasSession && status.sleepTimer ? "1" : "0");
     }
     $all("[data-session-only]").forEach(function (element) { element.classList.toggle("hidden", !status.hasSession); });
@@ -1406,8 +1418,6 @@ SCRIPT = r"""
     if (sheet && sheet.open) {
       if (chapterData && status.itemId === chapterData.itemId) { markChapter(chapterAt(livePosition(status))); } else { closeChapters(); }
     }
-    var asleep = $("[data-asleep]");
-    if (asleep) { asleep.classList.toggle("hidden", !status.asleep); }
     applyMusic(status);
     applyNext(status);
     setCover(status);
@@ -1767,9 +1777,6 @@ SCRIPT = r"""
     shown.itemId = chosen.id; shown.coverUrl = chosen.cover; shown.chapter = T.fetching;
     shown.chapterCount = 0; shown.isPlaying = false; shown.currentTime = 0; shown.duration = 0;
     return shown;
-  }
-  if ($("[data-wake]")) {
-    $("[data-wake]").addEventListener("click", function () { haptic(); latest.asleep = false; applyPlayerStatus(latest); postPlayer({action: "wake"}); });
   }
   if (shelf) {
     $("[data-books-open]").addEventListener("click", openBooks);
@@ -2321,5 +2328,7 @@ SCRIPT_TEXTS = {
     "readyIn": "Ready in about",
     "oneMoment": "One more moment",
     "almostDone": "Almost done",
+    "wakeFranz": "Wake Franz",
+    "helloFranz": "Say hello to Franz",
     "fetching": "Franz is getting the book",
 }

@@ -1616,11 +1616,6 @@ def render_status_panel(
         for icon_name, color, label, state, value in tiles
     ) + render_vital_tiles(load_config(), status)
     return f"""
-    <div class="book-rest asleep{"" if status.asleep else " hidden"}" data-asleep>
-      <span class="book-art"><img src="/assets/franz/sleep-dark.png" alt=""></span>
-      <span class="row-text"><strong>Franz is fast asleep</strong><small>Press a knob or start something here.</small></span>
-      <button class="btn secondary small" type="button" data-wake>Wake up</button>
-    </div>
     {render_music_card(status)}
     {render_player_status_value(status, csrf_token)}
     <div class="book-rest{"" if music_has_stage(status) and status.has_session else " hidden"}" data-book-rest>
@@ -1724,14 +1719,14 @@ def render_player_status_value(status: WebPlayerStatus, csrf_token: str = "") ->
     remaining = f"-{format_duration(status.duration - position)}" if status.duration > 0 else ""
     cover = cover_url(status.item_id) if has else ""
     return f"""
-    <article class="stage{" hidden" if music_has_stage(status) else ""}" data-now-playing data-has-session="{"1" if has else "0"}" data-playing="{"1" if status.is_playing else "0"}" data-night="{"1" if has and status.sleep_timer else "0"}" aria-label="Currently Playing">
+    <article class="stage{" hidden" if music_has_stage(status) else ""}" data-now-playing data-has-session="{"1" if has else "0"}" data-playing="{"1" if status.is_playing else "0"}" data-night="{"1" if has and status.sleep_timer else "0"}" data-asleep="{"1" if status.asleep else "0"}" aria-label="Currently Playing">
       <div class="stage-bg" aria-hidden="true"><div class="stage-backdrop" data-cover-backdrop></div>{web_ui.NIGHT_SKY}</div>
       <div class="cover-wrap">
       <div class="cover">
-        <div class="cover-fallback"><img class="franz-idle" data-standby {'src="/assets/franz/standby.webp" ' if not has else ""}data-src="/assets/franz/standby.webp" alt=""><img class="franz-play" src="/assets/franz/play-dark.png" alt=""></div>
+        <div class="cover-fallback"><img class="franz-idle" data-standby {'src="/assets/franz/standby.webp" ' if not has else ""}data-src="/assets/franz/standby.webp" alt=""><img class="franz-play" src="/assets/franz/{"sleep" if status.asleep else "play"}-dark.png" alt=""></div>
         <img data-cover alt=""{f' data-src="{cover}"' if cover else ""}>
       </div>
-      <button class="buddy" type="button" data-buddy aria-label="Say hello to Franz"><span class="buddy-body"><img src="/assets/franz/normal-dark.png" alt="" width="280" height="245"></span><span class="buddy-z" aria-hidden="true"><i>z</i><i>z</i></span></button>
+      <button class="buddy" type="button" data-buddy aria-label="{"Wake Franz" if status.asleep else "Say hello to Franz"}"><span class="buddy-body"><img src="/assets/franz/{"sleep" if status.asleep else "normal"}-dark.png" alt="" width="280" height="245"></span><span class="buddy-z" aria-hidden="true"><i>z</i><i>z</i></span></button>
       </div>
       <button class="eyebrow chapter-open" type="button" data-chapters-open aria-haspopup="dialog"{"" if has and status.chapter_count > 1 else " disabled"}><span data-now-playing-chapter>{html.escape(status.chapter) if has else ""}</span>{web_ui.icon("chevron")}</button>
       <h2 class="stage-title" data-now-playing-title>{title}</h2>
