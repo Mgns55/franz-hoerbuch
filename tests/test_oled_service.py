@@ -4,6 +4,7 @@ import unittest
 import queue
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from abs_kids_player.api import AudiobookshelfError
@@ -47,11 +48,9 @@ from abs_kids_player.oled_service import (
     load_home_frame,
     pause_and_publish_playback,
     poll_playback_safely,
-    refresh_home_cache,
     screen_saver_frame,
     screen_saver_is_active,
     screen_saver_words_for_mode,
-    scrolled_home_frame,
     set_amp_shutdown,
     should_return_to_active_session,
     signal_boot_splash_handoff,
@@ -239,6 +238,21 @@ class OledServiceTest(unittest.TestCase):
         # the light pill sits over the M
         step = (250 - 76) / 26
         self.assertGreater(bar.getpixel((int(76 + 13 * step) + 6, 45)), 150)
+
+    def test_cover_place_never_shows_a_letter(self) -> None:
+        from PIL import Image, ImageDraw
+
+        def draw(frame, picture=None):
+            display = object.__new__(Sh1122Display)
+            display.image = Image.new("L", (256, 64), 0)
+            display.draw = ImageDraw.Draw(display.image)
+            display.covers = SimpleNamespace(get=lambda _key, _url: picture)
+            display.draw_home(frame)
+            return display.image.crop((2, 2, 62, 62)).tobytes()
+
+        self.assertEqual(draw(HomeFrame("Matilda", "A", cover_key="1")), draw(HomeFrame("Winnie", "A", cover_key="2")))
+        picture = Image.linear_gradient("L").resize((60, 60))
+        self.assertEqual(draw(HomeFrame("Matilda", "A", cover_key="1"), picture), picture.tobytes())
 
     def test_oled_text_uses_ascii_apostrophes(self) -> None:
         self.assertEqual(oled_safe_text("Charlotte\u2019s Web"), "Charlotte's Web")
@@ -611,59 +625,6 @@ class OledServiceTest(unittest.TestCase):
         self.assertEqual(playback.pause_calls, 0)
         self.assertEqual(playback.stop_calls, 0)
         self.assertEqual((volume, muted), (50, False))
-
-    def test_home_title_does_not_scroll_before_delay(self) -> None:
-        frame = HomeFrame("A Very Long Audiobook Title", "Author")
-
-        self.assertEqual(scrolled_home_frame(frame, elapsed_seconds=1.9), frame)
-
-    def test_home_title_scrolls_after_delay(self) -> None:
-        frame = scrolled_home_frame(
-            HomeFrame(
-                "A Very Long Audiobook Title",
-                "Author",
-                series_position="2/7",
-                section_letter="A",
-                section_letter_fill=128,
-                is_podcast=True,
-            ),
-            elapsed_seconds=3.0,
-        )
-
-        self.assertIsInstance(frame, HomeFrame)
-        self.assertTrue(frame.title_scrolling)
-        self.assertEqual(frame.title_scroll_px, 16)
-        self.assertEqual(frame.section_letter, "A")
-        self.assertEqual(frame.section_letter_fill, 128)
-        self.assertEqual(frame.series_position, "2/7")
-        self.assertTrue(frame.is_podcast)
-
-    def test_home_cache_refresh_keeps_scroll_timer_when_book_is_same(self) -> None:
-        old = HomeFrame("A Very Long Audiobook Title", "Author")
-        new = HomeFrame("A Very Long Audiobook Title", "Author", section_letter="A", section_letter_fill=128)
-
-        frame, loaded_at = refresh_home_cache(old, new, home_frame_loaded_at=12.0, now=99.0)
-
-        self.assertEqual(frame, new)
-        self.assertEqual(loaded_at, 12.0)
-
-    def test_home_cache_refresh_resets_scroll_timer_when_book_changes(self) -> None:
-        old = HomeFrame("Old Title", "Author")
-        new = HomeFrame("New Title", "Author")
-
-        frame, loaded_at = refresh_home_cache(old, new, home_frame_loaded_at=12.0, now=99.0)
-
-        self.assertEqual(frame, new)
-        self.assertEqual(loaded_at, 99.0)
-
-    def test_home_cache_refresh_resets_scroll_timer_when_series_position_changes(self) -> None:
-        old = HomeFrame("Book Two", "Author", series_position="2/6")
-        new = HomeFrame("Book Two", "Author", series_position="2/7")
-
-        frame, loaded_at = refresh_home_cache(old, new, home_frame_loaded_at=12.0, now=99.0)
-
-        self.assertEqual(frame, new)
-        self.assertEqual(loaded_at, 99.0)
 
     def test_screen_saver_starts_after_five_idle_minutes(self) -> None:
         last_input_at = 100.0

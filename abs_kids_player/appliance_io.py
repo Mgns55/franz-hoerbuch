@@ -248,16 +248,15 @@ class Sh1122Display:
     def fitted(self, text: str, used_font, width: int) -> str:
         return art.fit(oled_safe_text(text), used_font, width)
 
-    def cover(self, key: str, url: str, title: str, x: int = 2, y: int = 2) -> None:
+    def cover(self, key: str, url: str, x: int = 2, y: int = 2) -> None:
         covers = getattr(self, "covers", None)
         picture = covers.get(key, url) if covers is not None and key else None
         if picture is not None:
             self.paste(picture, x, y)
             return
-        # no cover (yet): a framed tile with the first letter
+        # a book without a cover (or not fetched yet): a quiet framed tile with headphones
         self.paste(art.shape(art.COVER_SIZE, art.COVER_SIZE, 8, fill=0, outline=art.TRACK + 30, line=1.2), x, y)
-        letter = oled_safe_text(title).strip()[:1].upper() or "?"
-        self.text(x + art.COVER_SIZE / 2, y + art.COVER_SIZE / 2 + 1, letter, art.font("bold", 30), art.SECONDARY, "mm")
+        self.paste(art.icon("headphones", 28, art.SECONDARY), x + 16, y + 16)
 
     def scrolling_line(self, text: str, used_font, x0: int, x1: int, y: int, offset: int,
                        fill: int = art.PRIMARY) -> None:
@@ -390,7 +389,7 @@ class Sh1122Display:
         if frame.series_count:
             self.paste(art.shape(62, 62, 8, fill=0, outline=art.TRACK + 10, line=1), 7, 0)
             self.paste(art.shape(62, 62, 8, fill=0, outline=art.SECONDARY, line=1), 4, 1)
-        self.cover(frame.cover_key, frame.cover_url, frame.title)
+        self.cover(frame.cover_key, frame.cover_url)
         title_font = art.font("bold", 15)
         first, second = art.wrap_two(oled_safe_text(frame.title), title_font, self.width - x - 3)
         if second:
@@ -459,7 +458,7 @@ class Sh1122Display:
     PLAY_ICONS = {"Home": "home", "Prev": "prev", "Play": "play", "Pause": "pause", "Next": "next"}
 
     def draw_playing(self, frame: PlayingFrame) -> None:
-        self.cover(frame.cover_key, frame.cover_url, frame.chapter_text)
+        self.cover(frame.cover_key, frame.cover_url)
         x0, x1 = 72, 252
         time_font = art.font("mono", 11)
         remaining = oled_safe_text(frame.remaining_text)
@@ -502,7 +501,7 @@ class Sh1122Display:
                 for option in options]
 
     def draw_resume_choice(self, frame: ResumeChoiceFrame) -> None:
-        self.cover(frame.cover_key, frame.cover_url, frame.title)
+        self.cover(frame.cover_key, frame.cover_url)
         title_font = art.font("bold", 14)
         first, second = art.wrap_two(oled_safe_text(frame.title), title_font, 180)
         self.draw.text((72, -1 if second else 7), first, font=title_font, fill=art.PRIMARY)

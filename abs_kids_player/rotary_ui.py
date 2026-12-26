@@ -99,8 +99,6 @@ class HomeFrame:
     title: str
     author: str
     series_position: str = ""
-    title_scroll_px: int = 0
-    title_scrolling: bool = False
     section_letter: str = ""
     section_letter_fill: int = 0
     ruler_position: float = -1.0   # where the light pill on the A-Z bar is (may be between letters)

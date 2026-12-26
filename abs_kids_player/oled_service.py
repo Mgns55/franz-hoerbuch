@@ -149,7 +149,6 @@ MIN_LOOP_SECONDS = 0.03                 # an input wakes the loop at once, but n
 CONFIG_RECHECK_SECONDS = 30.0           # reread settings at least this often even if unchanged
 DEFAULT_TITLE_SCROLL_DELAY_SECONDS = 2.0
 DEFAULT_TITLE_SCROLL_PX_PER_SECOND = 16.0
-DEFAULT_TITLE_SCROLL_LOOP_PAUSE_SECONDS = 2.0
 DEFAULT_VOLUME_OVERLAY_SECONDS = 3.0
 DEFAULT_IP_OVERLAY_SECONDS = 5.0
 DEFAULT_SCREEN_SAVER_IDLE_SECONDS = 300.0
@@ -661,58 +660,6 @@ def home_frame_for_books(books: list[Book]) -> DisplayFrame:
         series_position=book.series_position,
         is_podcast=book_is_podcast(book),
     )
-
-
-def scrolled_home_frame(
-    frame: DisplayFrame,
-    elapsed_seconds: float,
-    delay_seconds: float = DEFAULT_TITLE_SCROLL_DELAY_SECONDS,
-    pixels_per_second: float = DEFAULT_TITLE_SCROLL_PX_PER_SECOND,
-    loop_pause_seconds: float = DEFAULT_TITLE_SCROLL_LOOP_PAUSE_SECONDS,
-) -> DisplayFrame:
-    if not isinstance(frame, HomeFrame) or elapsed_seconds < delay_seconds:
-        return frame
-    active_seconds = elapsed_seconds - delay_seconds
-    loop_pause_px = round(loop_pause_seconds * pixels_per_second)
-    raw_scroll_px = round(active_seconds * pixels_per_second)
-    if loop_pause_px and raw_scroll_px % loop_pause_px == 0:
-        scroll_px = raw_scroll_px
-    else:
-        scroll_px = raw_scroll_px
-    return HomeFrame(
-        title=frame.title,
-        author=frame.author,
-        series_position=frame.series_position,
-        title_scroll_px=scroll_px,
-        title_scrolling=True,
-        section_letter=frame.section_letter,
-        section_letter_fill=frame.section_letter_fill,
-        muted=frame.muted,
-        bluetooth_connected=frame.bluetooth_connected,
-        is_podcast=frame.is_podcast,
-    )
-
-
-def refresh_home_cache(
-    cached_home_frame: DisplayFrame | None,
-    next_home_frame: DisplayFrame,
-    home_frame_loaded_at: float,
-    now: float,
-) -> tuple[DisplayFrame, float]:
-    if same_home_cache_subject(cached_home_frame, next_home_frame):
-        return next_home_frame, home_frame_loaded_at
-    return next_home_frame, now
-
-
-def same_home_cache_subject(frame: DisplayFrame | None, next_frame: DisplayFrame) -> bool:
-    if isinstance(frame, HomeFrame) and isinstance(next_frame, HomeFrame):
-        return (
-            frame.title == next_frame.title
-            and frame.author == next_frame.author
-            and frame.series_position == next_frame.series_position
-            and frame.is_podcast == next_frame.is_podcast
-        )
-    return frame == next_frame
 
 
 def volume_frame_for_state(state: VolumeState) -> VolumeFrame:
@@ -1485,8 +1432,6 @@ def run_oled_service(
         menu.set_startup_resume(load_player_state())
         NEXT_BOOK["id"], NEXT_BOOK["title"] = load_next_book()
         books_error_frame: DisplayFrame | None = None
-        cached_home_frame: DisplayFrame | None = None
-        home_frame_loaded_at = 0.0
         last_home_load = 0.0
         book_refresh_started = False
         book_load_in_progress = False
@@ -1724,8 +1669,6 @@ def run_oled_service(
                         break
                     playback_loading = False
                     menu_changed = True
-                    cached_home_frame = None
-                    home_frame_loaded_at = now
                     if playback_result.error_frame is not None:
                         overlay = playback_result.error_frame
                     elif playback_result.session is not None:
@@ -1741,8 +1684,6 @@ def run_oled_service(
                     if book_result.generation != book_load_generation:
                         continue
                     book_load_in_progress = False
-                    cached_home_frame = None
-                    home_frame_loaded_at = now
                     if book_result.books is not None:
                         menu.set_books(book_result.books)
                         prefetch_covers(display, book_result.books)
@@ -1946,8 +1887,6 @@ def run_oled_service(
                     paused_for_mute = False
                 if menu_changed:
                     overlay_frame = None
-                    cached_home_frame = None
-                    home_frame_loaded_at = now
                 if egg_face is not None:
                     overlay_frame = egg_face
                     overlay_until = now + EASTER_EGG_FACE_SECONDS
@@ -1989,8 +1928,6 @@ def run_oled_service(
                     ):
                         publish_web_player_status(playback, software_volume, software_muted)
                     menu_changed = True
-                    cached_home_frame = None
-                    home_frame_loaded_at = now
                     if command.type == CommandType.PAIR_BLUETOOTH_DEVICE:
                         bluetooth_pairing_in_progress = True
                     if command_overlay is not None:
@@ -2008,8 +1945,6 @@ def run_oled_service(
                     software_muted = web_muted
                     last_playback_volume_state = (software_volume, software_muted)
                     menu_changed = True
-                    cached_home_frame = None
-                    home_frame_loaded_at = now
                     if playback.is_playing and (sleep_timer.prompt_active or sleep_timer.sleeping):
                         sleep_timer.confirm()
                         menu.dismiss_sleep_confirmation()
@@ -2228,8 +2163,6 @@ def run_oled_service(
                             overlay_frame = playback_error_frame
                             overlay_until = now + PROBLEM_SECONDS
                             menu_changed = True
-                            cached_home_frame = None
-                            home_frame_loaded_at = now
                             display_brightness_percent = update_display_brightness(
                                 display,
                                 runtime_config.display_brightness_percent,
@@ -2254,12 +2187,8 @@ def run_oled_service(
                             delay_seconds=DEFAULT_TITLE_SCROLL_DELAY_SECONDS,
                             pixels_per_second=DEFAULT_TITLE_SCROLL_PX_PER_SECOND,
                         )
-                        if menu.tick_chapter_confirm_timeout(loop_elapsed):
-                            cached_home_frame = None
-                            home_frame_loaded_at = now
-                        if menu.tick_home_return_timeout(loop_elapsed):
-                            cached_home_frame = None
-                            home_frame_loaded_at = now
+                        menu.tick_chapter_confirm_timeout(loop_elapsed)
+                        menu.tick_home_return_timeout(loop_elapsed)
                     library_refresh_seconds = (
                         LIBRARY_REFRESH_WHILE_PLAYING_SECONDS if playback.is_playing else home_refresh_seconds
                     )
@@ -2288,14 +2217,7 @@ def run_oled_service(
                                 cache_writer=save_cached_books,
                             )
 
-                    next_home_frame = books_error_frame if books_error_frame and not menu.books else menu.render()
-                    cached_home_frame, home_frame_loaded_at = refresh_home_cache(
-                        cached_home_frame,
-                        next_home_frame,
-                        home_frame_loaded_at,
-                        now,
-                    )
-                    home_frame = scrolled_home_frame(cached_home_frame, now - home_frame_loaded_at)
+                    home_frame = books_error_frame if books_error_frame and not menu.books else menu.render()
                     frame = (
                         home_frame
                         if offline_library
@@ -2304,7 +2226,6 @@ def run_oled_service(
                 else:
                     books_error_frame = None
                     book_refresh_started = False
-                    cached_home_frame = None
                     frame = frame_for_boot_state(status, startup_waiting=startup_waiting, saved_wifi=saved_wifi)
                 music = music_speaker.state
                 music_in_front = (
