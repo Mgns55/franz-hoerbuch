@@ -350,6 +350,9 @@ main.app-main {
   min-height: 44px; margin: -14px 0 -8px; padding: 0 10px; border: 0; border-radius: 12px; background: none; font-family: inherit;
 }
 .chapter-open span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chapter-open .chapter-left { flex: none; font-variant-numeric: tabular-nums; }
+.chapter-left[hidden] { display: none; }
+.chapter-left::before { content: "\00b7"; margin: 0 3px 0 1px; }
 .chapter-open .icon { width: 16px; height: 16px; flex: none; transition: transform .25s var(--ease); }
 .chapter-open:active .icon { transform: translateY(3px); }
 .chapter-open:disabled .icon { display: none; }
@@ -389,6 +392,20 @@ main.app-main {
 }
 .book-open:active { transform: scale(.98); }
 .book-open .row-text { flex: 1; min-width: 0; }
+/* the books that were begun, right on the start page */
+.recent { margin-top: 16px; border-radius: var(--r-l); background: var(--bg-elev); box-shadow: var(--shadow-m); overflow: hidden; }
+.recent .book-open { margin: 0; background: none; box-shadow: none; }
+.recent-all { font-size: 14px; font-weight: 600; color: var(--purple-ink); white-space: nowrap; margin-right: -6px; }
+.recent-all[hidden] { display: none; }
+.recent-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 2px 16px 16px; }
+.recent-row[hidden] { display: none; }
+.recent-book { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font-family: inherit; text-align: left; transition: transform .15s var(--ease); display: flex; flex-direction: column; }
+.recent-book:active { transform: scale(.95); }
+.recent-book .book-art { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; }
+.recent-book .book-art img:first-child { width: 70%; }
+.recent-book .meter { height: 4px; }
+.recent-book .meter i { background: var(--yellow); }
+.recent-book strong { margin-top: 6px; font-size: 13px; line-height: 1.3; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .book-open strong { display: block; font-size: 16px; font-weight: 600; }
 .book-open small { display: block; font-size: 14px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .book-open small[hidden] { display: none; }
@@ -567,7 +584,32 @@ input[type="range"].volume-slider {
 .stage .hidden, .hidden { display: none !important; }
 
 /* ---------- quick controls ---------- */
-.quick { display: grid; gap: 12px; margin-top: 16px; }
+.quick { margin-top: 16px; }
+.quick-part { padding: 14px 0; }
+.quick-part:first-child { padding-top: 0; }
+.quick-part:last-child { padding-bottom: 0; }
+.quick-part + .quick-part { border-top: 1px solid var(--line); }
+/* one line of choices; a light tile glides to the chosen one */
+.quick .chips { position: relative; gap: 2px; padding: 3px; border-radius: 14px; background: var(--bg-sunken); }
+.quick .chips:not(.is-many) { flex-wrap: nowrap; }
+.quick .chip { position: relative; min-width: 0; min-height: 44px; padding: 0 6px; border-radius: 11px; background: none; white-space: nowrap; font-size: 14px; }
+.quick .chip.is-active { box-shadow: none; }
+.quick .chips .thumb { position: absolute; left: 0; top: 0; border-radius: 11px; background: var(--purple); width: var(--w, 0); height: var(--h, 0); transform: translate(var(--x, 0), var(--y, 0)); }
+.quick .chips.is-ready .thumb { transition: transform .32s var(--bounce), width .28s var(--ease); }
+.quick .chips.has-thumb .chip.is-active { background: none; }
+/* ---------- all well? one line, the details below it ---------- */
+.health { margin-top: 16px; }
+.health summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border-radius: var(--r-l); background: var(--bg-elev); box-shadow: var(--shadow-m); cursor: pointer; list-style: none; }
+.health summary::-webkit-details-marker { display: none; }
+.health strong { display: block; font-size: 15px; font-weight: 600; }
+.health small { display: block; font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.health small:empty { display: none; }
+.health summary .tile-icon { background: #1d8a5c; }
+.health[data-ok="0"] summary .tile-icon { background: #d13b30; }
+.health[data-ok="0"] summary .tile-icon .icon { display: none; }
+.health[data-ok="0"] summary .tile-icon::after { content: "!"; font: 800 18px/1 var(--font-display); }
+.health summary > .icon { width: 18px; height: 18px; flex: none; color: var(--text-3); transition: transform .25s var(--ease); }
+.health[open]:not([data-closing]) summary > .icon { transform: rotate(180deg); }
 .quick-card {
   background: var(--bg-elev); border-radius: var(--r-l);
   box-shadow: var(--shadow-m);
@@ -1052,6 +1094,24 @@ SCRIPT = r"""
       thumb.style.setProperty("--w", label.offsetWidth + "px");
     });
   }
+  function placeChipThumbs() {
+    $all(".quick .chips").forEach(function (box) {
+      var chosenChip = box.querySelector(".chip.is-active");
+      if (!chosenChip || !chosenChip.offsetWidth) { return; }
+      var thumb = box.querySelector(".thumb");
+      if (!thumb) {
+        thumb = document.createElement("i");
+        thumb.className = "thumb";
+        box.insertBefore(thumb, box.firstChild);
+        box.classList.add("has-thumb");
+        window.requestAnimationFrame(function () { window.requestAnimationFrame(function () { box.classList.add("is-ready"); }); });
+      }
+      [["--x", chosenChip.offsetLeft], ["--y", chosenChip.offsetTop], ["--w", chosenChip.offsetWidth], ["--h", chosenChip.offsetHeight]].forEach(function (size) {
+        thumb.style.setProperty(size[0], size[1] + "px");
+      });
+    });
+  }
+  window.addEventListener("resize", placeChipThumbs);
   document.addEventListener("change", placeThumbs);
   window.addEventListener("resize", placeThumbs);
 
@@ -1303,6 +1363,10 @@ SCRIPT = r"""
     if (scrubber) { scrubber.max = String(Math.max(1, Math.floor(duration))); scrubber.value = String(Math.floor(position)); }
     if (fill) { fill.style.width = duration > 0 ? (100 * position / duration).toFixed(2) + "%" : "0%"; }
     if (meta) { meta.textContent = duration > 0 ? formatDuration(position) + " / " + formatDuration(duration) : formatDuration(position); }
+    var chapterLeft = $("[data-chapter-left]");
+    var toEnd = Number(latest.chapterEnd || 0) - position;
+    chapterLeft.hidden = !(latest.chapterCount > 1) || !(toEnd > 0) || Boolean(jump);
+    if (!chapterLeft.hidden) { chapterLeft.textContent = T.minutesLeft.replace("{n}", String(Math.ceil(toEnd / 60))); }
     var sleepMeta = $("[data-sleep-meta]");
     if (sleepMeta && latest.sleepTimer && latest.sleepTimer !== "chapter" && latest.isPlaying) {
       var left = Math.max(0, Number(latest.sleepRemaining || 0) - Math.max(0, Date.now() / 1000 - Number(latest.updatedAt || 0)));
@@ -1358,6 +1422,7 @@ SCRIPT = r"""
       chip.classList.toggle("is-active", active);
       chip.setAttribute("aria-pressed", active ? "true" : "false");
     });
+    placeChipThumbs();
   }
   /* After a jump the player needs a moment: do not fall back to the old place meanwhile. */
   var jump = null;
@@ -1380,6 +1445,7 @@ SCRIPT = r"""
       else if (Math.abs(livePosition(status) - livePosition(latest)) < 6) { jump = null; }
       else { status.currentTime = livePosition(latest); status.updatedAt = Date.now() / 1000; }
     }
+    keepRecent(latest, status);
     var newBook = latest && latest.hasSession && status.hasSession && latest.title !== status.title;
     latest = status;
     var stage = $("[data-now-playing]");
@@ -1420,6 +1486,7 @@ SCRIPT = r"""
     }
     applyMusic(status);
     applyNext(status);
+    showRecent();
     setCover(status);
     updateBuddy();
     if (status.hasSession && actionInput && actionButton) {
@@ -1778,6 +1845,52 @@ SCRIPT = r"""
     shown.chapterCount = 0; shown.isPlaying = false; shown.currentTime = 0; shown.duration = 0;
     return shown;
   }
+  /* ---------- begun books on the start page: one tap goes on ---------- */
+  var recent = [];
+  try { recent = JSON.parse(document.getElementById("recent-books").textContent).books; } catch (error) {}
+  var recentShown = null;
+  function showRecent() {
+    var row = $("[data-recent]");
+    var some = recent.filter(function (book) { return !(latest && latest.hasSession && latest.itemId === book.id); }).slice(0, 3);
+    var key = some.map(function (book) { return book.id; }).join("|");
+    if (key === recentShown) { return; }
+    var first = recentShown === null;
+    recentShown = key;
+    row.textContent = "";
+    row.hidden = !some.length;
+    $("[data-recent-all]").hidden = !some.length;
+    $("[data-recent-title]").textContent = some.length ? T.goOn : T.chooseBook;
+    some.forEach(function (book, index) {
+      var button = make("button", "recent-book");
+      button.type = "button";
+      button.setAttribute("aria-label", T.goOn + ": " + book.title);
+      button.appendChild(coverArt(book.cover));
+      var bar = make("span", "meter"); var fill = make("i");
+      fill.style.width = (book.duration > 0 ? Math.round(100 * book.position / book.duration) : 0) + "%";
+      bar.appendChild(fill); button.appendChild(bar);
+      button.appendChild(make("strong", "", book.short || book.title));
+      button.addEventListener("click", function () { playBook(book); window.scrollTo({top: 0, behavior: calm.matches ? "auto" : "smooth"}); });
+      row.appendChild(button);
+      if (!first) { move(button, [{opacity: 0, transform: "translateY(10px)"}, {opacity: 1, transform: "none"}], {duration: 320, delay: index * 45, easing: SOFT, fill: "backwards"}); }
+    });
+  }
+  /* The book that was left stands first at once; the player's own list follows some minutes later. */
+  function keepRecent(old, now) {
+    if (!old || !old.hasSession || !old.itemId || old.itemId === now.itemId) { return; }
+    if (chosen && old.itemId === chosen.id) { return; }
+    var known = recent.filter(function (book) { return book.id === old.itemId; })[0] || {};
+    var place = livePosition(old);
+    recent = recent.filter(function (book) { return book.id !== old.itemId; });
+    if (place > 5 && old.duration > 0 && place < old.duration - 30) {
+      recent.unshift({id: old.itemId, title: old.title, short: known.short || "", author: old.author || "", cover: old.coverUrl ? old.coverUrl.replace(/&small=1$/, "") + "&small=1" : "", position: place, duration: old.duration});
+    }
+  }
+  function loadRecent() {
+    fetch("/library/recent", {credentials: "same-origin", cache: "no-store"})
+      .then(function (response) { if (!response.ok) { throw new Error(); } return response.json(); })
+      .then(function (data) { recent = data.books; recentShown = recentShown === null ? null : "?"; showRecent(); })
+      .catch(function () {});
+  }
   if (shelf) {
     $("[data-books-open]").addEventListener("click", openBooks);
     $("[data-book-search]").addEventListener("input", fillBooks);
@@ -1989,7 +2102,7 @@ SCRIPT = r"""
       var stage = $("[data-now-playing]");
       if (stage) { stage.setAttribute("data-night", choice ? "1" : "0"); }
       updateBuddy();
-      var moon = chip.closest(".quick-card").querySelector(".tile-icon svg");
+      var moon = chip.closest(".quick-part").querySelector(".tile-icon svg");
       move(moon, [{transform: "none"}, {transform: "rotate(-28deg) scale(1.2)"}, {transform: "rotate(16deg)"}, {transform: "none"}], {duration: 620, easing: "ease-in-out"});
       latest.sleepRemaining = choice === "15" || choice === "30" ? Number(choice) * 60 : 0;
       latest.updatedAt = Date.now() / 1000;
@@ -2016,6 +2129,7 @@ SCRIPT = r"""
       pop(chip, 1.05);
       postPlayer({action: "profile", name: name}).then(function () {
         showToast(T.switchingProfile.replace("{name}", name));
+        window.setTimeout(loadRecent, 8000);             /* the player fetches the other child's books */
       });
     });
   });
@@ -2238,6 +2352,23 @@ SCRIPT = r"""
   activateTab(savedTab(), false);
   started = true;
   refreshSystemUpdateStatus();
+  /* ---------- all well? ---------- */
+  function updateHealth() {
+    var box = $("[data-health]");
+    if (!box) { return; }
+    var bad = $all(".status-tile", box).filter(function (tile) { return tile.querySelector(".value.bad"); });
+    box.setAttribute("data-ok", bad.length ? "0" : "1");
+    var title = $("[data-health-title]");
+    var words = bad.length ? T.needsLook : T.allFine;
+    if (title.textContent !== words) { title.textContent = words; }
+    var heat = $("[data-temperature]").textContent;
+    var free = $("[data-memory-free]").textContent;
+    $("[data-health-note]").textContent = bad.length
+      ? bad.map(function (tile) { return tile.querySelector(".label").textContent; }).join(", ")
+      : [heat, free === "\u2013" ? free : free + " " + T.free].filter(function (part) { return part !== "\u2013"; }).join(" \u00b7 ");
+  }
+  updateHealth();
+  showRecent();
   /* ---------- memory and temperature ---------- */
   function refreshVitals() {
     if (document.hidden || document.body.getAttribute("data-tab") !== "overview" || !$("[data-memory-bar]")) { return; }
@@ -2253,6 +2384,7 @@ SCRIPT = r"""
         var heat = $("[data-temperature]");
         heat.textContent = now.temperature === null ? "\u2013" : now.temperature + " \u00b0C";
         heat.className = "value " + now.heat;
+        updateHealth();
       })
       .catch(function () {});
   }
@@ -2318,6 +2450,10 @@ SCRIPT_TEXTS = {
     "notNext": "Not next",
     "nextSet": "Starts after this book",
     "nextOff": "Nothing planned next",
+    "chooseBook": "Choose a book",
+    "allFine": "Everything is fine",
+    "needsLook": "Something needs a look",
+    "free": "free",
     "goOn": "Go on listening",
     "allBooks": "All books",
     "books": "Books",

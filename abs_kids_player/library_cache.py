@@ -49,6 +49,7 @@ def load_cached_books(config: AppConfig) -> list[Book]:
                     series_sequence=str(value.get("series_sequence", "")),
                     series_total=int(value.get("series_total", 0)),
                     added_at=float(value.get("added_at", 0)),
+                    last_played=float(value.get("last_played", 0)),
                     is_finished=bool(value.get("is_finished", False)),
                 )
             )
@@ -78,6 +79,7 @@ def save_cached_books(config: AppConfig, books: list[Book]) -> None:
                 "series_sequence": book.series_sequence,
                 "series_total": book.series_total,
                 "added_at": book.added_at,
+                "last_played": book.last_played,
                 "is_finished": book.is_finished,
             }
             for book in books

@@ -16,6 +16,7 @@ class Book:
     series_sequence: str = ""
     series_total: int = 0
     added_at: float = 0.0          # when the book was added to Audiobookshelf (Unix seconds)
+    last_played: float = 0.0       # when it was last listened to (Unix seconds)
     is_finished: bool = False      # marked finished in Audiobookshelf
 
     @property

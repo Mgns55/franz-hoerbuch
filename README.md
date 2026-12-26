@@ -73,7 +73,7 @@ Wer einen Knopf sehr lange gedrückt hält, erlebt Franz übrigens von einer gan
 3. Installieren und neu starten:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.9/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.8.0/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
@@ -192,6 +192,7 @@ Die Web-App hat absichtlich kein Passwort und gehört nur ins eigene Heimnetz. W
 <details>
 <summary><b>Was bisher dazukam</b></summary>
 
+- **0.8.0**: Neue Startseite der Web-App: zuletzt gehörte Bücher mit Cover, Restzeit im Kapitel, eine Karte für Nacht-Timer, Ausgabe und Kind, Status in einer Zeile.
 - **0.7.9**: Im Tiefschlaf schnarcht der große Franz auf dem Cover, der Hinweiskasten darüber ist weg. Antippen weckt ihn.
 - **0.7.8**: Das Cover bleibt in der Buchauswahl stehen, statt nach zwei Sekunden einem Buchstaben zu weichen.
 - **0.7.7**: Kein Fehlalarm „Player antwortet nicht“ mehr während langer Updates.
@@ -254,7 +255,7 @@ The interface is German by default. Switch to English in the web app under *Opti
 Install on Raspberry Pi OS Lite (user `chapter`, hostname `franz`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.7.9/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.8.0/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 

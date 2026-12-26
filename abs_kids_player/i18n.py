@@ -511,6 +511,8 @@ WEB = {
     "Not next": "Nicht vormerken",
     "Starts after this book": "Startet nach diesem Buch",
     "Nothing planned next": "Nichts mehr vorgemerkt",
+    "Everything is fine": "Alles in Ordnung",
+    "Something needs a look": "Schau mal nach",
     "Go on listening": "Weiterhören",
     "All books": "Alle Bücher",
     "No book found": "Kein Buch gefunden",

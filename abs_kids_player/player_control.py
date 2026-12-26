@@ -40,6 +40,7 @@ class WebPlayerStatus:
     item_id: str = ""                  # Audiobookshelf library item, for the cover picture
     sleep_timer: str = ""              # "", "15", "30" or "chapter"
     sleep_remaining: int = 0           # seconds left on a 15/30 minute timer
+    chapter_end: float = 0             # where the present chapter ends in the book, in seconds
     chapter_count: int = 0             # the list itself is in a file of its own, written once per book
     music: str = "off"                 # what music_speaker.MusicState.phase says
     music_title: str = ""
@@ -98,6 +99,7 @@ def load_web_player_status() -> WebPlayerStatus:
         item_id=str(data.get("item_id", "")),
         sleep_timer=str(data.get("sleep_timer", "")) if data.get("sleep_timer") in ("15", "30", "chapter") else "",
         sleep_remaining=clamp_int(data.get("sleep_remaining"), 0, 24 * 3600, 0),
+        chapter_end=float(data.get("chapter_end") or 0),
         chapter_count=clamp_int(data.get("chapter_count"), 0, 100_000, 0),
         music=str(data.get("music", "off")),
         music_title=str(data.get("music_title", "")),

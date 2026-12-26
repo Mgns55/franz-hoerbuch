@@ -264,6 +264,7 @@ class AudiobookshelfClient:
                 added_at=timestamp_seconds(item.get("addedAt")),
                 is_finished=bool(progress.get("isFinished")),
             )
+            book.last_played = timestamp_seconds(((all_progress or {}).get(book.id) or progress).get("lastUpdate"))
             if all_progress is not None and (all_progress.get(book.id) or {}).get("isFinished"):
                 book.is_finished = True
             if not book.current_time:

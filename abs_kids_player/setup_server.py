@@ -346,6 +346,9 @@ class SetupHandler(BaseHTTPRequestHandler):
         if path == "/library":
             self.send_json(library_payload())
             return
+        if path == "/library/recent":
+            self.send_json(recent_books_payload())
+            return
         if path == "/system/vitals":
             self.send_json(vitals())
             return
@@ -1623,27 +1626,35 @@ def render_status_panel(
       <span class="row-text"><small>Your book is paused</small><strong data-rest-title>{html.escape(status.title)}</strong></span>
       <button class="mini-play" type="button" data-rest-play aria-label="Play">{web_ui.icon("play")}</button>
     </div>
+    <section class="recent" data-recent-card>
     <button class="book-open" type="button" data-books-open aria-haspopup="dialog">
       <span class="tile-icon">{web_ui.icon("book")}</span>
-      <span class="row-text"><strong>Choose a book</strong><small data-next-line{"" if status.next_id else " hidden"}><span>Up next:</span> <span data-next-title>{html.escape(status.next_title)}</span></small></span>
+      <span class="row-text"><strong data-recent-title>Choose a book</strong><small data-next-line{"" if status.next_id else " hidden"}><span>Up next:</span> <span data-next-title>{html.escape(status.next_title)}</span></small></span>
+      <span class="recent-all" data-recent-all hidden>All books</span>
       {web_ui.icon("chevron")}
     </button>
-    <div class="quick{"" if status.has_session or status.music in ("playing", "paused") else " hidden"}" data-listening-only>
-      <div class="quick-card">
+    <div class="recent-row" data-recent hidden></div>
+    <script type="application/json" id="recent-books">{script_json(recent_books_payload())}</script>
+    </section>
+    <div class="quick quick-card{"" if status.has_session or status.music in ("playing", "paused") else " hidden"}" data-listening-only>
+      <div class="quick-part">
         <div class="quick-head"><span class="tile-icon night">{web_ui.icon("moon")}</span><strong>Night timer</strong><span class="meta" data-sleep-meta></span></div>
         <div class="chips">
+          {render_choice_chip("sleep-choice", "", "Off", status.sleep_timer)}
           {render_choice_chip("sleep-choice", "15", "15 min", status.sleep_timer)}
           {render_choice_chip("sleep-choice", "30", "30 min", status.sleep_timer)}
           {render_choice_chip("sleep-choice", "chapter", "Chapter end", status.sleep_timer)}
-          {render_choice_chip("sleep-choice", "", "Off", status.sleep_timer)}
         </div>
       </div>
       {render_output_quick_card(status)}
       {render_profile_quick_card(status)}
     </div>
-    <h3 class="section-label">Status</h3>
-    <div class="status-grid" aria-label="Player status">{tiles_html}
-    </div>
+    <details class="health" data-health data-ok="{"1" if wifi.connected and abs_ok else "0"}">
+      <summary><span class="tile-icon" data-health-icon>{web_ui.icon("check")}</span>
+      <span class="row-text"><strong data-health-title>{"Everything is fine" if wifi.connected and abs_ok else "Something needs a look"}</strong><small data-health-note></small></span>{web_ui.icon("chevron")}</summary>
+      <div class="status-grid" aria-label="Player status">{tiles_html}
+      </div>
+    </details>
     """
 
 
@@ -1685,7 +1696,7 @@ def render_output_quick_card(status: WebPlayerStatus) -> str:
     if not status.headphones_available:
         return ""
     return f"""
-      <div class="quick-card">
+      <div class="quick-part">
         <div class="quick-head"><span class="tile-icon">{web_ui.icon("speaker")}</span><strong>Audio output</strong></div>
         <div class="chips">
           {render_choice_chip("output-choice", "speaker", "Speaker", status.output, "speaker")}
@@ -1699,9 +1710,9 @@ def render_profile_quick_card(status: WebPlayerStatus) -> str:
         return ""
     chips = "".join(render_choice_chip("profile-choice", name, name, status.profile, "user") for name in status.profiles)
     return f"""
-      <div class="quick-card">
+      <div class="quick-part">
         <div class="quick-head"><span class="tile-icon yellow">{web_ui.icon("user")}</span><strong>Who is listening?</strong></div>
-        <div class="chips">{chips}</div>
+        <div class="chips{" is-many" if len(status.profiles) > 3 else ""}">{chips}</div>
       </div>"""
 
 
@@ -1728,7 +1739,7 @@ def render_player_status_value(status: WebPlayerStatus, csrf_token: str = "") ->
       </div>
       <button class="buddy" type="button" data-buddy aria-label="{"Wake Franz" if status.asleep else "Say hello to Franz"}"><span class="buddy-body"><img src="/assets/franz/{"sleep" if status.asleep else "normal"}-dark.png" alt="" width="280" height="245"></span><span class="buddy-z" aria-hidden="true"><i>z</i><i>z</i></span></button>
       </div>
-      <button class="eyebrow chapter-open" type="button" data-chapters-open aria-haspopup="dialog"{"" if has and status.chapter_count > 1 else " disabled"}><span data-now-playing-chapter>{html.escape(status.chapter) if has else ""}</span>{web_ui.icon("chevron")}</button>
+      <button class="eyebrow chapter-open" type="button" data-chapters-open aria-haspopup="dialog"{"" if has and status.chapter_count > 1 else " disabled"}><span data-now-playing-chapter>{html.escape(status.chapter) if has else ""}</span><span class="chapter-left" data-chapter-left hidden></span>{web_ui.icon("chevron")}</button>
       <h2 class="stage-title" data-now-playing-title>{title}</h2>
       <p class="stage-author" data-now-playing-author>{html.escape(status.author) if has else ""}</p>
       <p class="stage-hint{idle_hidden}" data-idle-only>Choose a book below or on the player with the menu knob.</p>
@@ -2303,6 +2314,7 @@ def player_status_payload(status: WebPlayerStatus) -> dict:
         "sleepTimer": status.sleep_timer,
         "sleepRemaining": status.sleep_remaining,
         "chapterCount": status.chapter_count,
+        "chapterEnd": status.chapter_end,
         "music": status.music,
         "musicTitle": status.music_title,
         "musicArtist": status.music_artist,
@@ -2359,12 +2371,23 @@ def library_payload() -> dict:
                 "duration": book.duration,
                 "position": book.current_time if book.has_play_history else 0,
                 "finished": book.finished,
+                "heard": book.last_played,
                 "cover": f"{cover_url(book.id)}&small=1" if cover_url(book.id) else "",
             }
             for entry in library_entries(books, config.group_series)
             for book in (books[index] for index in entry.book_indexes)
         ]
     }
+
+
+RECENT_BOOKS = 4                    # three are shown; one more in case the playing one is among them
+
+
+def recent_books_payload() -> dict:
+    """The books that were begun, the one heard last first."""
+    begun = [book for book in library_payload()["books"] if book["position"] > 0 and not book["finished"]]
+    begun.sort(key=lambda book: book["heard"], reverse=True)
+    return {"books": begun[:RECENT_BOOKS]}
 
 
 def load_cover(item_id: str) -> tuple[bytes, str] | None:

@@ -450,14 +450,19 @@ HEADPHONES_FRAME = TwoLineFrame("Headphones", "Speaker off")
 SPEAKER_FRAME = TwoLineFrame("Speaker", "Headphones off")
 
 
-def current_chapter_title(playback) -> str:
+def current_chapter(playback):
     session = getattr(playback, "session", None)
     if session is None or not getattr(session, "chapters", None):
-        return ""
+        return None
     for chapter in session.chapters:
         if chapter.start <= playback.current_time < chapter.end:
-            return chapter.title
-    return session.chapters[-1].title
+            return chapter
+    return session.chapters[-1]
+
+
+def current_chapter_title(playback) -> str:
+    chapter = current_chapter(playback)
+    return chapter.title if chapter is not None else ""
 
 
 def request_poweroff() -> None:
@@ -978,6 +983,7 @@ def web_status_for_playback(
         volume_percent=volume_percent,
         muted=muted or volume_percent <= 0,
         chapter=current_chapter_title(playback),
+        chapter_end=getattr(current_chapter(playback), "end", 0),
         item_id=str(getattr(playback.session, "library_item_id", "") or ""),
         chapter_count=len(getattr(playback.session, "chapters", None) or []),
         **extras,
