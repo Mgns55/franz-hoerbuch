@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_URL="${CHAPTER_REPO_URL:-https://github.com/Mgns55/franz-hoerbuch.git}"
-RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.8.0}"
+RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.8.1}"
 INSTALL_USER="${CHAPTER_INSTALL_USER:-chapter}"
 INSTALL_DIR="${CHAPTER_INSTALL_DIR:-}"
 ASSUME_YES=0
@@ -228,7 +228,21 @@ prepare_storage_directories() {
   sudo_run chown -R "$INSTALL_USER:$INSTALL_USER" "$config_dir" "$state_dir"
 }
 
+packages_ready() {
+  # Every named package completely installed? Asks dpkg only, which takes about a second.
+  local states
+  states="$(dpkg-query -W -f='${db:Status-Status}\n' "$@" 2>/dev/null)" || return 1
+  [[ -n "$states" ]] && ! grep -qvx installed <<<"$states"
+}
+
 install_packages() {
+  # Nothing new needed: an update does not have to read all package lists, which takes
+  # minutes on a small Pi. A package that was cut off half way still gets the full treatment.
+  if [[ -z "$(dpkg --audit 2>&1)" ]] && packages_ready "${APT_PACKAGES[@]}"; then
+    log "All system packages are there"
+    packages_ready squeezelite || install_music_speaker
+    return
+  fi
   log "Installing system packages"
   # an update that was cut off by a restart may have left packages half installed
   sudo_run dpkg --configure -a || true

@@ -115,6 +115,7 @@ class AudioCache:
         self.active_item_id = ""
         self.stream_busy: Callable[[], bool] = lambda: False   # set by the player
         self.status = "idle"
+        self.on_hold = False    # a software update runs: leave the SD card and the Wi-Fi to it
         self.user = ""          # Audiobookshelf user (profile) whose position is tracked
 
     @property
@@ -394,6 +395,8 @@ class AudioCache:
         unsynced = 0
         with part.open("wb") as handle:
             while True:
+                while self.on_hold:
+                    time.sleep(1.0)
                 chunk = response.read(CHUNK_BYTES)
                 if not chunk:
                     break

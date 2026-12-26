@@ -29,6 +29,16 @@ case "$command_name" in
   apt-get|raspi-config|systemctl|usermod|chown)
     exit 0
     ;;
+  dpkg)
+    # MOCK_DPKG_TROUBLE: a package that an interrupted update left half installed
+    if [[ "${1:-}" == "--audit" && -n "${MOCK_DPKG_TROUBLE:-}" ]]; then
+      echo "squeezelite is only half configured"
+    fi
+    ;;
+  dpkg-query)
+    grep -q "^apt-get install" "$MOCK_INSTALL_LOG" || exit 1
+    printf 'installed\n'
+    ;;
   adduser)
     user="${!#}"
     mkdir -p "$MOCK_PI_ROOT/var/lib/mock-users"

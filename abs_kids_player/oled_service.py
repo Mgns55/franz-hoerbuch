@@ -819,6 +819,18 @@ def give_back_memory() -> None:
         pass
 
 
+def make_way_for_update(playback, active: bool) -> None:
+    """While an update runs, the book is closed (its place is kept) and nothing is downloaded:
+    a small Pi needs the memory and the SD card for the update."""
+    cache = getattr(playback, "audio_cache", None)
+    if cache is not None:
+        cache.on_hold = active
+    if active and not playback.released:
+        playback.release()
+        if playback.released:
+            give_back_memory()
+
+
 def drain_input_events(events: queue.SimpleQueue[InputEvent]) -> None:
     while True:
         try:
@@ -1522,6 +1534,7 @@ def run_oled_service(
                             software_volume,
                             software_muted,
                         )
+                    make_way_for_update(playback, True)
                     if not software_update_display_ready:
                         try:
                             software_update_display_ready = mark_update_display_ready()
@@ -1531,7 +1544,9 @@ def run_oled_service(
                     publish_web_player_status(playback, software_volume, software_muted)
                     sleep_until_shutdown(shutdown, refresh_seconds)
                     continue
-                software_update_screen_visible = False
+                if software_update_screen_visible:              # it failed or was cut off: carry on as before
+                    software_update_screen_visible = False
+                    make_way_for_update(playback, False)
                 if now - last_runtime_config_load >= DEFAULT_RUNTIME_CONFIG_REFRESH_SECONDS:
                     last_runtime_config_load = now
                     signature = file_signature(config_path())

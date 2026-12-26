@@ -5,6 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from abs_kids_player.oled_service import make_way_for_update
 from abs_kids_player import oled_service, player_control, setup_server
 from abs_kids_player.appliance_io import InputEvent, Sh1122Display, Ssd1322Display
 from abs_kids_player.config import AppConfig, valid_deep_sleep_minutes
@@ -59,6 +60,23 @@ class DeepSleepTest(unittest.TestCase):
             self.assertEqual('data-asleep="1"' in page, asleep)
             self.assertEqual("/assets/franz/sleep-dark.png" in page.split("data-buddy")[1].split("</button>")[0], asleep)
             self.assertNotIn("data-wake", page)
+
+
+class MakeWayForUpdateTest(unittest.TestCase):
+    def test_book_is_closed_and_the_download_waits(self):
+        calls = []
+        playback = SimpleNamespace(released=False, audio_cache=SimpleNamespace(on_hold=False))
+
+        def release():
+            calls.append("release")
+            playback.released = True
+
+        playback.release = release
+        make_way_for_update(playback, True)
+        make_way_for_update(playback, True)
+        self.assertEqual((calls, playback.audio_cache.on_hold), (["release"], True))
+        make_way_for_update(playback, False)
+        self.assertFalse(playback.audio_cache.on_hold)
 
 
 class ReleaseTest(unittest.TestCase):

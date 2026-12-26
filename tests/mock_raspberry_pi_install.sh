@@ -41,7 +41,7 @@ mkdir -p "$MOCK_BIN" "$(dirname "$BOOT_CONFIG")"
 printf 'dtparam=audio=on\n' >"$BOOT_CONFIG"
 : >"$MOCK_INSTALL_LOG"
 
-for command in sudo apt-get raspi-config systemctl usermod chown adduser id getent git install sed tee; do
+for command in sudo apt-get dpkg dpkg-query raspi-config systemctl usermod chown adduser id getent git install sed tee; do
   ln -s "$PROJECT_ROOT/tests/fixtures/mock-install-command" "$MOCK_BIN/$command"
 done
 
@@ -58,8 +58,17 @@ run_installer() {
   bash "$PROJECT_ROOT/scripts/install-raspberry-pi.sh" --force --no-reboot
 }
 
+count_package_runs() {
+  grep -c "^apt-get update" "$MOCK_INSTALL_LOG"
+}
+
 run_installer
+[[ "$(count_package_runs)" == "1" ]] || fail "a new player needs the packages"
 run_installer
+[[ "$(count_package_runs)" == "1" ]] || fail "an update must not check the packages again when all are there"
+MOCK_DPKG_TROUBLE=1 run_installer
+[[ "$(count_package_runs)" == "2" ]] || fail "half installed packages must be repaired"
+assert_contains "$MOCK_INSTALL_LOG" "dpkg --configure -a"
 
 assert_line_once "$BOOT_CONFIG" "dtparam=audio=on"
 assert_line_once "$BOOT_CONFIG" "dtparam=spi=on"
@@ -97,10 +106,10 @@ assert_contains "$MOCK_INSTALL_LOG" "gstreamer1.0-libav"
 assert_contains "$MOCK_INSTALL_LOG" "espeak-ng"
 assert_contains "$MOCK_INSTALL_LOG" "bluez-alsa-utils"
 assert_contains "$MOCK_INSTALL_LOG" "git clone --no-checkout"
-assert_contains "$MOCK_INSTALL_LOG" "git -C $INSTALL_DIR checkout --detach v0.8.0"
+assert_contains "$MOCK_INSTALL_LOG" "git -C $INSTALL_DIR checkout --detach v0.8.1"
 assert_contains "$MOCK_INSTALL_LOG" "systemctl mask squeezelite.service"
 assert_contains "$MOCK_INSTALL_LOG" "install -y squeezelite"
-assert_contains "$MOCK_INSTALL_LOG" "git -C $INSTALL_DIR checkout --force --detach v0.8.0"
+assert_contains "$MOCK_INSTALL_LOG" "git -C $INSTALL_DIR checkout --force --detach v0.8.1"
 assert_contains "$MOCK_INSTALL_LOG" "git -C $INSTALL_DIR fetch --force --tags origin"
 assert_contains "$MOCK_INSTALL_LOG" "git -C $INSTALL_DIR remote set-url origin"
 assert_contains "$MOCK_INSTALL_LOG" "systemctl enable"
