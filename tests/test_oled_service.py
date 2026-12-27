@@ -66,6 +66,7 @@ from abs_kids_player.appliance_io import (
     InputEvent,
     Sh1122Display,
     oled_safe_text,
+    dimming_table,
     scale_grayscale_value,
     screen_saver_word_specs,
 )
@@ -793,16 +794,43 @@ class OledServiceTest(unittest.TestCase):
         self.assertEqual(scale_grayscale_value(180, 10), 18)
         self.assertEqual(scale_grayscale_value(0, 10), 0)
 
-    def test_sh1122_brightness_uses_perceptual_contrast_curve(self) -> None:
+    def test_sh1122_brightness_darkens_the_picture_itself(self) -> None:
+        from PIL import Image, ImageDraw
+
         display = object.__new__(Sh1122Display)
-        commands: list[list[int]] = []
-        display.command = commands.append
-
-        display.set_brightness(25)
-        display.set_brightness(50)
+        display.image = Image.new("L", (256, 64), 0)
+        display.draw = ImageDraw.Draw(display.image)
+        display.covers = SimpleNamespace(get=lambda _key, _url: None, generation=0)
+        sent = []
+        display.flush = lambda: sent.append(display.image.copy())
+        frame = HomeFrame("Matilda", "Roald Dahl", cover_key="1")
+        display.show(frame)
+        display.show(frame)
+        self.assertEqual(len(sent), 1)
+        peaks = [sent[0].getextrema()[1] >> 4]
+        for percent in (80, 60, 40, 20):
+            display.set_brightness(percent)
+            display.show(frame)                  # the same frame must be drawn again
+            peaks.append(sent[-1].getextrema()[1] >> 4)
+        self.assertEqual(peaks, sorted(set(peaks), reverse=True))
+        self.assertEqual(peaks[-1], 2)
         display.set_brightness(100)
+        display.show(frame)
+        self.assertEqual(sent[-1].tobytes(), sent[0].tobytes())
 
-        self.assertEqual(commands, [[0x81, 0x06], [0x81, 0x1C], [0x81, 0x80]])
+    def test_dimming_keeps_what_was_visible_and_never_dims_a_screen_saver_twice(self) -> None:
+        from PIL import Image
+
+        table = dimming_table(2)
+        self.assertEqual((table[0], table[60], table[255]), (0, 17, 34))
+        display = object.__new__(Sh1122Display)
+        display.image = Image.new("L", (4, 4), 26)
+        display.set_brightness(20)
+        display.dim_picture(26)
+        self.assertEqual(display.image.getextrema(), (26, 26))
+        display.image = Image.new("L", (4, 4), 128)
+        display.dim_picture(128)
+        self.assertEqual(display.image.getextrema(), (34, 34))
 
     def test_input_activity_seen_wakes_screen_saver(self) -> None:
         self.assertFalse(input_activity_seen(None, False, [], False))

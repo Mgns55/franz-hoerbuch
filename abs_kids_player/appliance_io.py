@@ -131,10 +131,21 @@ class Sh1122Display:
         )
         self.clear()
 
+    peak_grey = 15                # the brightest of the 16 greys that is used at this brightness
+
     def set_brightness(self, percent: int) -> None:
-        percent = min(max(int(percent), 0), 100)
-        contrast = round(self.default_contrast * ((percent / 100) ** self.brightness_gamma))
-        self.command([0x81, contrast])
+        """The contrast command (0x81) reached the panel, but its owner saw no difference on a 2.08"
+        module. The greys do work, so the picture itself is drawn darker; the contrast stays as
+        delivered, or a module that does obey would be dimmed twice."""
+        self.peak_grey = peak_grey_for(percent)
+        self._last_frame = None                      # the same picture has to be drawn once more
+
+    def dim_picture(self, brightest: int = 255) -> None:
+        """`brightest` is the lightest value in the picture: a screen saver that is dimmer than
+        this already stays as it is."""
+        if self.peak_grey >= 15 or brightest <= self.peak_grey * 17:
+            return
+        self.image.paste(self.image.point(dimming_table(self.peak_grey, brightest)))
 
     def command(self, values: list[int]) -> None:
         self.dc.off()
@@ -232,6 +243,9 @@ class Sh1122Display:
             self.draw_badges(frame, on_cover=cover_screen)
         if isinstance(frame, ScreenSaverFrame):
             self.apply_grayscale_brightness(frame.brightness_percent)
+            self.dim_picture(max(1, scale_grayscale_value(255, frame.brightness_percent)))
+        else:
+            self.dim_picture()
         self.flush()
 
     def apply_grayscale_brightness(self, percent: int) -> None:
@@ -1250,6 +1264,21 @@ def scale_grayscale_value(value: int, percent: int) -> int:
     value = min(max(int(value), 0), 255)
     percent = min(max(int(percent), 0), 100)
     return round(value * (percent / 100))
+
+
+def peak_grey_for(percent: int) -> int:
+    """20, 40, 60, 80, 100 % as the brightest grey. The eye sees 1/8 of the light as about 40 %."""
+    percent = min(max(int(percent), 0), 100)
+    return max(2, round(15 * (percent / 100) ** 1.4))
+
+
+def dimming_table(peak: int, brightest: int = 255) -> list[int]:
+    """Every value of a picture on the greys up to `peak`; what was visible stays visible."""
+    table = []
+    for value in range(256):
+        grey = round(min(value, brightest) / brightest * peak)
+        table.append(17 * (max(1, grey) if value >= 40 * brightest / 255 else grey))
+    return table
 
 
 _HIGH_NIBBLE = bytes(value & 0xF0 for value in range(256))
