@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_URL="${CHAPTER_REPO_URL:-https://github.com/Mgns55/franz-hoerbuch.git}"
-RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.9.0}"
+RELEASE_REF="${CHAPTER_RELEASE_REF:-v0.9.1}"
 INSTALL_USER="${CHAPTER_INSTALL_USER:-chapter}"
 INSTALL_DIR="${CHAPTER_INSTALL_DIR:-}"
 ASSUME_YES=0
@@ -394,6 +394,9 @@ install_services() {
   sudo_run systemctl daemon-reload
   sudo_run systemctl enable "${SERVICES[@]}"
   sudo_run systemctl enable --now bluealsa.service
+  # The player and the web page are restarted by the updater. Home Assistant's bridge is not part
+  # of what the family sees, so it can change over right here (only if it runs already).
+  sudo_run systemctl try-restart audiobookshelf-player-mqtt.service || true
   rm -rf "$tmpdir"
 }
 

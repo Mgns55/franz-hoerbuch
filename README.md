@@ -73,7 +73,7 @@ Wer einen Knopf sehr lange gedrückt hält, erlebt Franz übrigens von einer gan
 3. Installieren und neu starten:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.9.0/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.9.1/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
@@ -192,6 +192,7 @@ Die Web-App hat absichtlich kein Passwort und gehört nur ins eigene Heimnetz. W
 <details>
 <summary><b>Was bisher dazukam</b></summary>
 
+- **0.9.1**: Nach einem Update erscheinen neue Sensoren in Home Assistant sofort, ohne Neustart.
 - **0.9.0**: Hörzeit pro Tag: ein Limit für jedes Kind, mit Vorwarnung, Extra-Minuten und Sensoren für Home Assistant (Nachricht aufs Handy). Die Leiste der Web-App bleibt beim Scrollen fest.
 - **0.8.4**: Die Bildschirmhelligkeit wirkt jetzt sichtbar auf dem 2,08-Zoll-Display.
 - **0.8.3**: Arbeitsspeicher: Beim ersten Abspielen über https lud eine Systembibliothek das ganze Buch in den Speicher. Behoben.
@@ -260,7 +261,7 @@ The interface is German by default. Switch to English in the web app under *Opti
 Install on Raspberry Pi OS Lite (user `chapter`, hostname `franz`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.9.0/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.9.1/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
