@@ -68,6 +68,7 @@ from .config import (
     save_config,
 )
 from .library_cache import load_cached_books, save_cached_books
+from .memory_report import MemoryLog
 from .models import Book
 from .music_speaker import MusicAndBook, MusicSpeaker, MusicState
 from .network import device_display_name, get_lan_ip
@@ -819,6 +820,16 @@ def give_back_memory() -> None:
         pass
 
 
+def memory_event(playback) -> str:
+    """What the memory log calls the present moment."""
+    if STATUS_EXTRAS["asleep"]:
+        return "Tiefschlaf"
+    session = getattr(playback, "session", None)
+    if session is None:
+        return "kein Buch"
+    return f"{session.title[:26]} ({'SD' if playback.playing_local_file else 'Stream'})"
+
+
 def make_way_for_update(playback, active: bool) -> None:
     """While an update runs, the book is closed (its place is kept) and nothing is downloaded:
     a small Pi needs the memory and the SD card for the update."""
@@ -1362,6 +1373,8 @@ def run_oled_service(
     signal.signal(signal.SIGINT, shutdown.request)
     playback = GStreamerPlayback()
     playback.audio_cache = shared_cache()
+    memory_log = MemoryLog(lambda: playback.open_players)
+    memory_log.start()
     playback.listening_recorder = lambda item_id, title, seconds: record_listening(
         item_id, title, seconds, profile=STATUS_EXTRAS["profile"]
     )
@@ -1502,6 +1515,7 @@ def run_oled_service(
                 if now - last_health_log >= HEALTH_LOG_SECONDS:
                     last_health_log = now
                     log_health(playback)
+                memory_log.note(memory_event(playback))
                 if now - last_software_update_load >= DEFAULT_SOFTWARE_UPDATE_REFRESH_SECONDS:
                     last_software_update_load = now
                     signature = file_signature(update_state_path())

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
-from . import i18n, problems
+from . import i18n, memory_report, problems
 from . import web_ui
 from . import __version__
 from .audio_cache import AudioCache, cache_dir as audio_cache_dir
@@ -348,6 +348,9 @@ class SetupHandler(BaseHTTPRequestHandler):
             return
         if path == "/library/recent":
             self.send_json(recent_books_payload())
+            return
+        if path == "/system/memory":
+            self.send_bytes(render_memory_page().encode("utf-8"), "text/html; charset=utf-8")
             return
         if path == "/system/vitals":
             self.send_json(vitals())
@@ -2216,6 +2219,8 @@ def render_system_card(csrf_token: str = "", config: AppConfig | None = None) ->
       {render_row("disk", "grey", "Offline storage",
                   f'<form method="post" action="/settings/audio-cache/clear" data-async data-reload>{csrf_input}<button class="btn secondary small" type="submit">Clear</button></form>',
                   html.escape(audio_cache_summary()))}
+      {render_row("chip", "grey", "Memory report", '<a class="btn secondary small" href="/system/memory">Show</a>',
+                  "Shows exactly what uses the memory, with a log for every book")}
     </div>
     <h3 class="section-label">Device</h3>
     <div class="group">
@@ -2378,6 +2383,43 @@ def library_payload() -> dict:
             for book in (books[index] for index in entry.book_indexes)
         ]
     }
+
+
+def render_memory_page() -> str:
+    """Plain on purpose: to be read, copied or photographed."""
+    try:
+        log = memory_report.log_path().read_text(encoding="utf-8")
+    except OSError:
+        log = i18n.web_text("Nothing written yet.")
+    # the newest entry first; an entry is one line and its indented followers
+    entries: list[str] = []
+    for line in log.splitlines():
+        if line.startswith(" ") and entries:
+            entries[-1] += "\n" + line
+        else:
+            entries.append(line)
+    text = memory_report.report() + "\n\n" + i18n.web_text("Log (newest first)") + "\n" + "\n".join(reversed(entries))
+    words = {key: html.escape(i18n.web_text(key)) for key in ("Memory report", "Back", "Copy all", "Copied")}
+    return f"""<!doctype html>
+<html lang="{"de" if i18n.active() else "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>{words["Memory report"]}</title><style>
+body {{ margin: 0; padding: 16px; font: 16px/1.4 -apple-system, system-ui, sans-serif; background: #f3f0f8; color: #17121f; }}
+nav {{ display: flex; gap: 10px; margin-bottom: 14px; }}
+nav a, nav button {{ flex: 1; min-height: 46px; display: grid; place-items: center; border: 0; border-radius: 14px; background: #764db2; color: #fff; font: 600 16px system-ui; text-decoration: none; }}
+nav a {{ background: #e3dcee; color: #3a1450; }}
+pre {{ margin: 0; padding: 14px; border-radius: 16px; background: #fff; font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }}
+@media (prefers-color-scheme: dark) {{ body {{ background: #0b0713; color: #f3eefb; }} pre {{ background: #1a1228; }} nav a {{ background: #2d2242; color: #fff; }} }}
+</style></head><body>
+<nav><a href="/">{words["Back"]}</a><button type="button" id="copy">{words["Copy all"]}</button></nav>
+<pre id="text">{html.escape(text)}</pre>
+<script>
+document.getElementById("copy").addEventListener("click", function () {{
+  var range = document.createRange(), selection = window.getSelection();
+  range.selectNodeContents(document.getElementById("text"));
+  selection.removeAllRanges(); selection.addRange(range);
+  if (document.execCommand("copy")) {{ this.textContent = "{words["Copied"]}"; }}
+}});
+</script></body></html>"""
 
 
 RECENT_BOOKS = 4                    # three are shown; one more in case the playing one is among them

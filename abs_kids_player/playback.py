@@ -77,6 +77,7 @@ class GStreamerPlayback:
         self.listening_recorder: Any | None = None   # callable(item_id, title, seconds)
         self.headphones_output = False
         self.playing_local_file = False
+        self.open_players = 0                          # players not yet cleared away, for the memory log
         self.headphone_volume_scale = 1.0              # hearing protection: max level on headphones
 
     def start(self, session: PlaybackSession, client: AudiobookshelfClient) -> None:
@@ -88,6 +89,7 @@ class GStreamerPlayback:
         self.playbin = self.Gst.ElementFactory.make("playbin", "chapter-player")
         if self.playbin is None:
             raise PlaybackError("Could not create GStreamer playbin.")
+        self.count_player(self.playbin)
         self.configure_tempo_filter()
         self.session = session
         self.client = client
@@ -105,6 +107,16 @@ class GStreamerPlayback:
         time.sleep(PLAY_START_SETTLE_SECONDS)
         self.apply_audio_state()
         self.last_sync = time.monotonic()
+
+    def count_player(self, playbin: Any) -> None:
+        def gone(*_args) -> None:
+            self.open_players -= 1
+
+        try:
+            playbin.weak_ref(gone)
+            self.open_players += 1
+        except (AttributeError, TypeError):
+            pass
 
     def stop(self) -> None:
         if self.playbin is not None and self.Gst is not None:
