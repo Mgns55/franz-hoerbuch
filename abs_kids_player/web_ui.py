@@ -139,16 +139,20 @@ STYLES = r"""
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* The page itself never scrolls, only .page inside it: on an iPhone the bars that are fixed to a
+   scrolling page can come loose and wander up with it. */
+html { height: 100%; overflow: hidden; background: var(--bg); }
 body {
   margin: 0;
-  min-height: 100vh;
+  position: fixed; inset: 0;
   background: var(--bg);
   color: var(--text);
   font: 16px/1.45 var(--font);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  overflow-x: hidden;
+  overflow: hidden;
 }
+.page { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--purple-ink); }
@@ -597,6 +601,26 @@ input[type="range"].volume-slider {
 .quick .chips .thumb { position: absolute; left: 0; top: 0; border-radius: 11px; background: var(--purple); width: var(--w, 0); height: var(--h, 0); transform: translate(var(--x, 0), var(--y, 0)); }
 .quick .chips.is-ready .thumb { transition: transform .32s var(--bounce), width .28s var(--ease); }
 .quick .chips.has-thumb .chip.is-active { background: none; }
+/* ---------- how long today ---------- */
+.limit-card { margin-bottom: 16px; }
+.limit-head { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.limit-head strong { flex: 1; font-size: 16px; font-weight: 600; }
+.limit-head form { margin: 0; }
+.limit-today { padding-top: 12px; }
+.limit-card[data-on="0"] .limit-today { display: none; }
+.limit-left { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.limit-left b { font-size: 22px; font-weight: 700; }
+.limit-left span { font-size: 14px; color: var(--text-3); }
+.limit-today .meter { height: 8px; margin: 0; border-radius: 4px; }
+.limit-today .meter i { background: var(--yellow); transition: width .5s var(--ease); }
+.limit-more { display: flex; gap: 8px; margin-top: 14px; }
+.limit-more .chip { flex: 1; min-height: 44px; white-space: nowrap; }
+.limit-help { margin: 12px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--text-3); }
+.limit-note { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.limit-note.hidden { display: none; }
+.limit-note strong { display: block; font-size: 16px; font-weight: 600; }
+.limit-note small { display: block; font-size: 14px; color: var(--text-3); }
+.limit-note .row-text { flex: 1; min-width: 0; }
 /* ---------- all well? one line, the details below it ---------- */
 .health { margin-top: 16px; }
 .health summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border-radius: var(--r-l); background: var(--bg-elev); box-shadow: var(--shadow-m); cursor: pointer; list-style: none; }
@@ -873,7 +897,7 @@ details.disclosure { position: relative; }
 
 /* ---------- tab bar: fixed across the full width (like VinylPilot) ---------- */
 .dock {
-  position: fixed; z-index: 40;
+  position: absolute; z-index: 40;
   left: 0; right: 0; bottom: 0;
   display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 6px 8px calc(6px + var(--safe-bottom));
@@ -907,7 +931,7 @@ details.disclosure { position: relative; }
 
 /* ---------- mini player ---------- */
 .mini-player {
-  position: fixed; z-index: 39;
+  position: absolute; z-index: 39;
   left: 50%; transform: translateX(-50%) translateY(0);
   bottom: calc(var(--safe-bottom) + var(--dock-h) + 10px);
   width: min(calc(100% - 28px), 500px);
@@ -936,7 +960,7 @@ details.disclosure { position: relative; }
 
 /* ---------- toast ---------- */
 .toast {
-  position: fixed; z-index: 60; left: 50%;
+  position: absolute; z-index: 60; left: 50%;
   top: calc(var(--safe-top) + 12px);
   transform: translate(-50%, -20px); opacity: 0; pointer-events: none;
   display: flex; align-items: center; gap: 8px;
@@ -972,6 +996,7 @@ SCRIPT = r"""
   var tabPanels = document.querySelectorAll("[data-tab-panel]");
   var tabStorageKey = "chapter-admin-tab";
   var latest = null;
+  var page = $("[data-page]");           /* what scrolls */
   var awakeUntil = 0;                  /* touched here: awake, although the player has not said so yet */
   var pendingPlaybackAction = null;
   var volumeTimer = null;
@@ -1169,7 +1194,7 @@ SCRIPT = r"""
   }
   function updateBuddy() {
     if (Date.now() < buddyBusyUntil || !latest || !latest.hasSession) { return; }
-    showBuddy(latest.asleep || latest.sleepTimer ? "sleep" : (latest.isPlaying ? "play" : "normal"));
+    showBuddy(latest.asleep || latest.sleepTimer || (limitReached() && !latest.isPlaying) ? "sleep" : (latest.isPlaying ? "play" : "normal"));
   }
   function sendNotes(count) {
     var wrap = $(".cover-wrap");
@@ -1246,7 +1271,7 @@ SCRIPT = r"""
     tabPanels.forEach(function (panel) { panel.hidden = panel.getAttribute("data-tab-panel") !== tabName; });
     document.body.setAttribute("data-tab", tabName);
     try { window.localStorage.setItem(tabStorageKey, tabName); } catch (error) {}
-    if (changed) { window.scrollTo(0, 0); }
+    if (changed) { page.scrollTo(0, 0); }
     var mini = $("[data-mini-player]");
     if (mini && (toNow || fromNow)) { mini.style.transition = "none"; }
     updateMiniPlayer();
@@ -1272,7 +1297,7 @@ SCRIPT = r"""
       var again = button.classList.contains("is-active");
       if (!again) { actOut(button); }
       activateTab(button.getAttribute("data-tab-target"), false);
-      if (again) { window.scrollTo({top: 0, behavior: calm.matches ? "auto" : "smooth"}); }
+      if (again) { page.scrollTo({top: 0, behavior: calm.matches ? "auto" : "smooth"}); }
     });
     button.addEventListener("keydown", function (event) {
       var nextIndex = index;
@@ -1286,13 +1311,23 @@ SCRIPT = r"""
     });
   });
   $all("[data-open-tab]").forEach(function (element) {
-    element.addEventListener("click", function () { activateTab(element.getAttribute("data-open-tab"), false); window.scrollTo(0, 0); });
+    element.addEventListener("click", function () { activateTab(element.getAttribute("data-open-tab"), false); page.scrollTo(0, 0); });
   });
 
   var topbar = $(".topbar");
-  window.addEventListener("scroll", function () {
-    if (topbar) { topbar.classList.toggle("is-scrolled", window.scrollY > 4); }
+  page.addEventListener("scroll", function () {
+    if (topbar) { topbar.classList.toggle("is-scrolled", page.scrollTop > 4); }
   }, {passive: true});
+  /* a browser finds its place again after a reload only for the page as a whole */
+  window.addEventListener("pagehide", function () {
+    try { window.sessionStorage.setItem("franz-place", document.body.getAttribute("data-tab") + ":" + Math.round(page.scrollTop)); } catch (error) {}
+  });
+  window.addEventListener("load", function () {
+    try {
+      var place = (window.sessionStorage.getItem("franz-place") || "").split(":");
+      if (place[0] === document.body.getAttribute("data-tab")) { page.scrollTop = Number(place[1]) || 0; }
+    } catch (error) {}
+  });
 
   /* ---------- talking to the player ---------- */
   function encodeForm(fields) {
@@ -1321,6 +1356,7 @@ SCRIPT = r"""
   }
   function postPlayer(fields) {
     fields["csrf_token"] = csrfToken;
+    if (limitReached() && /^(play|play_book|chapter)$/.test(fields.action)) { showToast(T.enoughToday, true); }
     awakeUntil = Date.now() + 4000;
     if (latest && latest.asleep) { applyPlayerStatus(latest); }
     return post("/player", encodeForm(fields)).then(function () {
@@ -1487,6 +1523,7 @@ SCRIPT = r"""
     applyMusic(status);
     applyNext(status);
     showRecent();
+    applyLimit(status);
     setCover(status);
     updateBuddy();
     if (status.hasSession && actionInput && actionButton) {
@@ -1845,6 +1882,31 @@ SCRIPT = r"""
     shown.chapterCount = 0; shown.isPlaying = false; shown.currentTime = 0; shown.duration = 0;
     return shown;
   }
+  /* ---------- the parents' limit for one day ---------- */
+  function limitReached() { return Boolean(latest && latest.limitLeft === 0); }
+  function applyLimit(status) {
+    $("[data-limit-note]").classList.toggle("hidden", status.limitLeft !== 0);
+    var card = $("[data-limit-card]");
+    var on = status.limitLeft >= 0;
+    var left = Math.ceil(Math.max(0, status.limitLeft) / 60);
+    var words = function (minutes) { return minutes < 60 ? minutes + " min" : Math.floor(minutes / 60) + (minutes % 60 ? ":" + String(minutes % 60).padStart(2, "0") : "") + " h"; };
+    $("[data-limit-left]", card).textContent = !on ? T.freeToday : (left ? T.stillLeft.replace("{time}", words(left)) : T.enoughToday);
+    $("[data-limit-of]", card).textContent = on ? T.ofToday.replace("{time}", words(status.limitMinutes)) : "";
+    $("[data-limit-meter]", card).style.width = (on && status.limitMinutes ? Math.min(100, 100 - 100 * status.limitLeft / (60 * status.limitMinutes)) : 0) + "%";
+    $(".limit-more", card).hidden = !on;
+  }
+  $all("[data-more-time]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      haptic(); pop(button, 1.08);
+      var minutes = button.getAttribute("data-more-time");
+      postPlayer({action: "more_time", minutes: minutes}).then(function () {
+        showToast(minutes === "0" ? T.freeToday : T.moreTime.replace("{n}", minutes));
+      });
+    });
+  });
+  $("[data-limit-card] select").addEventListener("change", function () {
+    $("[data-limit-card]").setAttribute("data-on", this.value === "0" ? "0" : "1");
+  });
   /* ---------- begun books on the start page: one tap goes on ---------- */
   var recent = [];
   try { recent = JSON.parse(document.getElementById("recent-books").textContent).books; } catch (error) {}
@@ -1869,7 +1931,7 @@ SCRIPT = r"""
       fill.style.width = (book.duration > 0 ? Math.round(100 * book.position / book.duration) : 0) + "%";
       bar.appendChild(fill); button.appendChild(bar);
       button.appendChild(make("strong", "", book.short || book.title));
-      button.addEventListener("click", function () { playBook(book); window.scrollTo({top: 0, behavior: calm.matches ? "auto" : "smooth"}); });
+      button.addEventListener("click", function () { playBook(book); page.scrollTo({top: 0, behavior: calm.matches ? "auto" : "smooth"}); });
       row.appendChild(button);
       if (!first) { move(button, [{opacity: 0, transform: "translateY(10px)"}, {opacity: 1, transform: "none"}], {duration: 320, delay: index * 45, easing: SOFT, fill: "backwards"}); }
     });
@@ -2454,6 +2516,11 @@ SCRIPT_TEXTS = {
     "allFine": "Everything is fine",
     "needsLook": "Something needs a look",
     "free": "free",
+    "freeToday": "No limit today",
+    "enoughToday": "Enough for today",
+    "stillLeft": "{time} left",
+    "ofToday": "of {time} today",
+    "moreTime": "{n} more minutes",
     "goOn": "Go on listening",
     "allBooks": "All books",
     "books": "Books",

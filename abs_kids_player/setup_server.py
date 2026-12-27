@@ -23,6 +23,7 @@ from . import i18n, memory_report, problems
 from . import web_ui
 from . import __version__
 from .audio_cache import AudioCache, cache_dir as audio_cache_dir
+from .daily_limit import MORE_MINUTES
 from .listening_log import summarize as summarize_listening
 from .api import AudiobookshelfClient, AudiobookshelfError, client_from_config
 from .bluetooth_audio import connected_bluetooth_audio_device
@@ -57,6 +58,8 @@ from .config import (
     valid_screen_saver_dim_percent,
     valid_screen_saver_mode,
     valid_deep_sleep_minutes,
+    valid_daily_limit_minutes,
+    DAILY_LIMIT_MINUTES,
     DEEP_SLEEP_MINUTES,
     valid_screen_saver_word,
     default_screen_saver_word,
@@ -162,6 +165,7 @@ PAGE = """<!doctype html>
   <style>{styles}</style>
 </head>
 <body data-tab="overview">
+  <div class="page" data-page>
   <header class="topbar">
     <div class="app-brand">
       <h1 class="sr-only">Franz and Franz Pro</h1>
@@ -207,6 +211,7 @@ PAGE = """<!doctype html>
       {system_card}
     </section>
   </main>
+  </div>
   <div class="mini-player is-hidden" data-mini-player aria-hidden="true">
     <button class="mini-open" type="button" data-mini-open aria-label="Show now playing">
       <span class="mini-art"><img class="mini-franz" src="/assets/franz/play-dark.png" alt=""><img data-mini-cover alt="" hidden><img data-mini-music alt="" hidden></span>
@@ -442,6 +447,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             "/settings/display-brightness": self.handle_display_brightness_setting_post,
             "/settings/language": self.handle_language_setting_post,
             "/settings/playback-speed": self.handle_playback_speed_setting_post,
+            "/settings/daily-limit": self.handle_daily_limit_setting_post,
             "/settings/deep-sleep": self.handle_deep_sleep_setting_post,
             "/settings/screensaver": self.handle_screen_saver_setting_post,
             "/settings/sleep": self.handle_sleep_setting_post,
@@ -558,6 +564,15 @@ class SetupHandler(BaseHTTPRequestHandler):
 
         if action in {"play", "pause"}:
             queue_web_player_command(action)
+            self.send_player_command_response()
+            return
+
+        if action == "more_time":
+            minutes = one(fields, "minutes")
+            if minutes not in ("0", *map(str, MORE_MINUTES)):
+                self.send_page(message="Unknown player command.", is_error=True)
+                return
+            queue_web_player_command("more_time", int(minutes))
             self.send_player_command_response()
             return
 
@@ -802,6 +817,13 @@ class SetupHandler(BaseHTTPRequestHandler):
         save_playback_speed_setting(one(fields, "playback_speed"))
         self.redirect_home()
 
+    def handle_daily_limit_setting_post(self) -> None:
+        fields = self.post_fields()
+        if fields is None:
+            return
+        save_config(replace(load_config(), daily_limit_minutes=valid_daily_limit_minutes(one(fields, "daily_limit_minutes"))))
+        self.redirect_home()
+
     def handle_deep_sleep_setting_post(self) -> None:
         fields = self.post_fields()
         if fields is None:
@@ -928,7 +950,7 @@ class SetupHandler(BaseHTTPRequestHandler):
             settings_card=render_settings_card(config, csrf_token),
             podcasts_card=render_podcasts_card(config, csrf_token),
             language_card=render_language_card(config, csrf_token),
-            listening_card=render_listening_card(),
+            listening_card=render_daily_limit_card(config, player_status, csrf_input) + render_listening_card(),
             audiobookshelf_card=render_audiobookshelf_card(
                 config,
                 abs_state,
@@ -1629,6 +1651,11 @@ def render_status_panel(
       <span class="row-text"><small>Your book is paused</small><strong data-rest-title>{html.escape(status.title)}</strong></span>
       <button class="mini-play" type="button" data-rest-play aria-label="Play">{web_ui.icon("play")}</button>
     </div>
+    <section class="quick-card limit-note{"" if status.limit_left == 0 else " hidden"}" data-limit-note role="status">
+      <span class="tile-icon night">{web_ui.icon("moon")}</span>
+      <span class="row-text"><strong>Enough for today</strong><small>We go on tomorrow</small></span>
+      <button class="btn secondary small" type="button" data-more-time="15">+15 min</button>
+    </section>
     <section class="recent" data-recent-card>
     <button class="book-open" type="button" data-books-open aria-haspopup="dialog">
       <span class="tile-icon">{web_ui.icon("book")}</span>
@@ -1789,6 +1816,36 @@ def render_music_card(status: WebPlayerStatus) -> str:
       <div class="music-text"><small>Music on Franz</small><strong data-music-title>{html.escape(status.music_title) or "Music"}</strong><span data-music-artist>{html.escape(status.music_artist)}</span></div>
       <button class="play-button small" type="button" data-music-toggle aria-label="{"Pause" if playing else "Play"}">{web_ui.icon("pause" if playing else "play")}</button>
       <label class="music-volume">{web_ui.icon("vol-low")}<input class="volume-slider" data-music-volume aria-label="Music volume" type="range" min="0" max="100" value="{volume}" style="--value:{volume}%"></label>
+    </section>"""
+
+
+def format_limit(minutes: int) -> str:
+    if not minutes:
+        return "No limit"
+    if minutes < 60:
+        return f"{minutes} min"
+    return f"{minutes // 60}:{minutes % 60:02d} h" if minutes % 60 else f"{minutes // 60} h"
+
+
+def render_daily_limit_card(config: AppConfig, status: WebPlayerStatus, csrf_input: str) -> str:
+    """The parents' limit for one day. What is left is kept up to date by the script."""
+    options = "".join(
+        f'<option value="{minutes}"{" selected" if minutes == config.daily_limit_minutes else ""}>{format_limit(minutes)}</option>'
+        for minutes in DAILY_LIMIT_MINUTES
+    )
+    more = "".join(f'<button class="chip" type="button" data-more-time="{minutes}">+{minutes} min</button>' for minutes in MORE_MINUTES)
+    each = "For every child on its own." if len(status.profiles) > 1 else ""
+    return f"""
+    <section class="quick-card limit-card" data-limit-card data-on="{"1" if config.daily_limit_minutes else "0"}">
+      <div class="limit-head"><span class="tile-icon night">{web_ui.icon("moon")}</span>
+        <strong>Books per day</strong>
+        {render_select_form("/settings/daily-limit", "daily_limit_minutes", options, "Books per day", csrf_input)}</div>
+      <div class="limit-today" data-limit-today>
+        <p class="limit-left"><b data-limit-left></b><span data-limit-of></span></p>
+        <div class="meter"><i data-limit-meter></i></div>
+        <div class="limit-more">{more}<button class="chip" type="button" data-more-time="0">Free today</button></div>
+      </div>
+      <p class="limit-help">{f"<span>{each}</span> " if each else ""}<span>Franz says so five minutes before. A chapter that is nearly over may end. Music does not count.</span></p>
     </section>"""
 
 
@@ -2317,6 +2374,8 @@ def player_status_payload(status: WebPlayerStatus) -> dict:
         "output": status.output,
         "headphonesAvailable": status.headphones_available,
         "sleepTimer": status.sleep_timer,
+        "limitMinutes": status.limit_minutes,
+        "limitLeft": status.limit_left,
         "sleepRemaining": status.sleep_remaining,
         "chapterCount": status.chapter_count,
         "chapterEnd": status.chapter_end,

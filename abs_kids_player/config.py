@@ -64,6 +64,15 @@ class ProfileConfig:
 
 DEEP_SLEEP_MINUTES = (0, 15, 30, 60)
 DEFAULT_DEEP_SLEEP_MINUTES = 15
+DAILY_LIMIT_MINUTES = (0, 30, 45, 60, 90, 120, 180, 240)
+
+
+def valid_daily_limit_minutes(value: object) -> int:
+    try:
+        minutes = int(str(value))
+    except ValueError:
+        return 0
+    return minutes if minutes in DAILY_LIMIT_MINUTES else 0
 
 
 @dataclass
@@ -99,6 +108,7 @@ class AppConfig:
     hide_finished: bool = False
     display_brightness_percent: int = 100            # 20 (night) ... 100 (as delivered)
     deep_sleep_minutes: int = DEFAULT_DEEP_SLEEP_MINUTES     # display and sound off when idle; 0: never
+    daily_limit_minutes: int = 0                     # books per day and child; 0: as long as they like
     music_speaker_enabled: bool = False              # a loudspeaker for Music Assistant (squeezelite)
     language: str = ""                               # "de", "en" or "" (follow CHAPTER_LANGUAGE)
 
@@ -150,6 +160,7 @@ def load_config() -> AppConfig:
         hide_finished=bool(data.get("hide_finished", False)),
         display_brightness_percent=valid_display_brightness_percent(data.get("display_brightness_percent")),
         deep_sleep_minutes=valid_deep_sleep_minutes(data.get("deep_sleep_minutes")),
+        daily_limit_minutes=valid_daily_limit_minutes(data.get("daily_limit_minutes")),
         music_speaker_enabled=bool(data.get("music_speaker_enabled", False)),
         language=valid_language(data.get("language")),
     )

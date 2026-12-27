@@ -6,9 +6,9 @@ from Home Assistant go into the same command queue the setup page uses.
 
 Entities (all grouped under one device "Chapter Player <hostname>"):
   sensors        Status, Titel, Autor, Kapitel, Fortschritt, Akku, Profil, Hörzeit heute
-  binary sensor  Lädt
+  binary sensor  Lädt, Hörzeit erreicht
   number         Lautstärke (settable)
-  buttons        Abspielen, Pause
+  buttons        Abspielen, Pause, 15 Minuten mehr
   select         Profil (only when profiles are configured)
 
 The names follow the language chosen on the web page (German until somebody
@@ -18,6 +18,7 @@ entity ids and automations when the language changes.
 from __future__ import annotations
 
 import json
+import math
 import re
 import socket
 import time
@@ -46,12 +47,14 @@ def base_topic() -> str:
 NAMES = {
     "de": {
         "state": "Status", "title": "Titel", "author": "Autor", "chapter": "Kapitel", "progress": "Fortschritt",
+        "limit_left": "Hörzeit übrig", "limit_reached": "Hörzeit erreicht", "more_time": "15 Minuten mehr",
         "listened_today": "Hörzeit heute", "profile": "Profil", "volume": "Lautstärke", "play": "Abspielen",
         "pause": "Pause", "battery": "Akku", "charging": "Lädt", "output": "Ausgabe",
         "profile_select": "Profil wählen", "speaker": "Lautsprecher", "headphones": "Kopfhörer",
     },
     "en": {
         "state": "Status", "title": "Title", "author": "Author", "chapter": "Chapter", "progress": "Progress",
+        "limit_left": "Listening time left", "limit_reached": "Listening time used up", "more_time": "15 more minutes",
         "listened_today": "Listened today", "profile": "Profile", "volume": "Volume", "play": "Play",
         "pause": "Pause", "battery": "Battery", "charging": "Charging", "output": "Output",
         "profile_select": "Choose profile", "speaker": "Speaker", "headphones": "Headphones",
@@ -83,6 +86,8 @@ def status_payload(status: WebPlayerStatus, profile_seconds_today: float) -> dic
         "charging": "ON" if status.charging else "OFF",
         "profile": status.profile,
         "listened_today": round(profile_seconds_today / 60),
+        "limit_left": math.ceil(status.limit_left / 60) if status.limit_left >= 0 else None,
+        "limit_reached": "ON" if status.limit_left == 0 else "OFF",
         "output": name("headphones") if status.output == "headphones" else name("speaker"),
     }
 
@@ -147,6 +152,21 @@ def discovery_messages(status: WebPlayerStatus) -> list[tuple[str, dict[str, Any
              "command_topic": f"{base}/command", "payload_press": "pause", "icon": "mdi:pause"},
         ),
     ]
+    # always there, so that an automation keeps its entity when the limit is switched off for a while
+    messages += [
+        sensor("limit_left", name("limit_left"), unit_of_measurement="min", icon="mdi:timer-sand"),
+        (
+            f"{DISCOVERY_PREFIX}/binary_sensor/{node}/limit_reached/config",
+            {**common, "name": name("limit_reached"), "unique_id": f"{node}_limit_reached",
+             "state_topic": f"{base}/state", "value_template": "{{ value_json.limit_reached }}",
+             "icon": "mdi:sleep"},
+        ),
+        (
+            f"{DISCOVERY_PREFIX}/button/{node}/more_time/config",
+            {**common, "name": name("more_time"), "unique_id": f"{node}_more_time",
+             "command_topic": f"{base}/command", "payload_press": "more_time", "icon": "mdi:timer-plus-outline"},
+        ),
+    ]
     if status.battery_percent >= 0:
         messages.append(sensor("battery", name("battery"), unit_of_measurement="%", device_class="battery",
                                state_class="measurement"))
@@ -186,6 +206,8 @@ def handle_message(topic: str, payload: str) -> None:
     payload = payload.strip()
     if topic == f"{base}/command" and payload in {"play", "pause"}:
         queue_web_player_command(payload)
+    elif topic == f"{base}/command" and payload == "more_time":
+        queue_web_player_command("more_time", 15)
     elif topic == f"{base}/volume/set":
         try:
             queue_web_player_command("volume", min(max(int(float(payload)), 0), 100))
@@ -268,7 +290,8 @@ def run_bridge() -> None:
             if status.updated_at and time.time() - status.updated_at > STALE_STATUS_SECONDS:
                 status = WebPlayerStatus(volume_percent=status.volume_percent, profile=status.profile,
                                          profiles=status.profiles, battery_percent=status.battery_percent,
-                                         charging=status.charging)
+                                         charging=status.charging, limit_minutes=status.limit_minutes,
+                                         limit_left=status.limit_left)
             discovery_key = (status.battery_percent >= 0, status.profiles, status.headphones_available,
                              i18n.language(default="de"))
             if discovery_key != last_discovery_key:

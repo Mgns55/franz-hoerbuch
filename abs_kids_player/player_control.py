@@ -47,6 +47,8 @@ class WebPlayerStatus:
     music_artist: str = ""
     music_volume: int = 0
     music_cover: str = ""
+    limit_minutes: int = 0             # allowed today with what was added; 0: no limit
+    limit_left: int = -1               # seconds left of it, -1: no limit
     asleep: bool = False               # deep sleep: display and sound are off
     next_id: str = ""                  # the book that starts when this one has ended
     next_title: str = ""
@@ -99,6 +101,8 @@ def load_web_player_status() -> WebPlayerStatus:
         item_id=str(data.get("item_id", "")),
         sleep_timer=str(data.get("sleep_timer", "")) if data.get("sleep_timer") in ("15", "30", "chapter") else "",
         sleep_remaining=clamp_int(data.get("sleep_remaining"), 0, 24 * 3600, 0),
+        limit_minutes=int(data.get("limit_minutes") or 0),
+        limit_left=int(data.get("limit_left", -1)),
         chapter_end=float(data.get("chapter_end") or 0),
         chapter_count=clamp_int(data.get("chapter_count"), 0, 100_000, 0),
         music=str(data.get("music", "off")),

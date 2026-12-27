@@ -68,6 +68,7 @@ from .config import (
     save_config,
 )
 from .library_cache import load_cached_books, save_cached_books
+from .daily_limit import DailyLimit
 from .memory_report import MemoryLog
 from .models import Book
 from .music_speaker import MusicAndBook, MusicSpeaker, MusicState
@@ -432,8 +433,11 @@ STATUS_EXTRAS: dict = {
     "music": MusicState(),
     "battery_percent": -1, "charging": False, "profile": "", "profiles": (),
     "output": "speaker", "headphones_available": False,
-    "sleep_timer": "", "sleep_remaining": 0,
+    "sleep_timer": "", "sleep_remaining": 0, "limit_minutes": 0, "limit_left": -1,
 }
+PENDING_MORE_TIME: list[int] = []                      # minutes the parents added for today; 0: no limit today
+LIMIT_WARN_FRAME = TwoLineFrame("Five more minutes", "Then it is enough for today")
+LIMIT_FRAME = TwoLineFrame("Enough for today!", "We go on tomorrow")
 EASTER_EGG_FRAMES = {
     "menu": TwoLineFrame("What's going on here?!", ""),
     "volume": TwoLineFrame("Oops!", ""),
@@ -991,6 +995,8 @@ def web_status_for_playback(
         music_artist=STATUS_EXTRAS["music"].artist,
         music_volume=STATUS_EXTRAS["music"].volume,
         music_cover=STATUS_EXTRAS["music"].cover,
+        limit_minutes=STATUS_EXTRAS["limit_minutes"],
+        limit_left=STATUS_EXTRAS["limit_left"],
         asleep=STATUS_EXTRAS["asleep"],
         next_id=NEXT_BOOK["id"],
         next_title=NEXT_BOOK["title"],
@@ -1105,6 +1111,11 @@ def handle_web_player_commands(
     for command in consume_web_player_commands():
         if command.action == "set_output":
             PENDING_OUTPUT_REQUEST["value"] = command.text
+            changed = True
+            continue
+
+        if command.action == "more_time":
+            PENDING_MORE_TIME.append(command.value or 0)
             changed = True
             continue
 
@@ -1497,6 +1508,7 @@ def run_oled_service(
         software_update_screen_visible = False
         sleep_timer = ListeningSleepTimer()
         manual_sleep_timer = ManualSleepTimer()
+        daily_limit = DailyLimit()
         display_brightness_percent = DEFAULT_ACTIVE_BRIGHTNESS_PERCENT
         screen_saver_visible = False
         wake_input_quiet_until = 0.0
@@ -1834,6 +1846,24 @@ def run_oled_service(
                     display.show(BATTERY_EMPTY_FRAME)
                     request_poweroff()
                     battery_shutdown_at = now + 60.0
+
+                # The parents' limit for one day of books.
+                while PENDING_MORE_TIME:
+                    daily_limit.give_more(PENDING_MORE_TIME.pop(0))
+                limit_event = "" if playback_loading else daily_limit.update(
+                    now, runtime_config.daily_limit_minutes, STATUS_EXTRAS["profile"], playback
+                )
+                STATUS_EXTRAS["limit_minutes"] = daily_limit.minutes + daily_limit.extra if daily_limit.active else 0
+                STATUS_EXTRAS["limit_left"] = max(0, math.ceil(daily_limit.left)) if daily_limit.active else -1
+                if limit_event == "warn":
+                    overlay = LIMIT_WARN_FRAME
+                elif limit_event:
+                    print("Daily limit: enough for today")
+                    pause_and_publish_playback(playback, menu, software_volume, software_muted)
+                    manual_sleep_timer.clear()
+                    overlay = LIMIT_FRAME
+                    menu_changed = True
+                    announcer.request("Enough for today. We go on tomorrow.", volume_percent=max(software_volume, 20))
 
                 # Easter eggs: hold a knob for 5 seconds.
                 while True:

@@ -1153,6 +1153,8 @@ def load_screen_saver_fonts(image_font_module):
 SLEEP_CONFIRM_TOTAL_SECONDS = 30
 # Franz's face for short messages (English text as written in the code)
 TWO_LINE_MOODS = {
+    "Five more minutes": "listen",
+    "Enough for today!": "sleep",
     "Loading": "wait",
     "Grabbing that book": "wait",
     "Connecting to Wi-Fi": "listen",
