@@ -26,6 +26,14 @@ class MemoryReportTest(unittest.TestCase):
         lines = memory_report.log_path().read_text().splitlines()
         self.assertEqual((len(lines), lines[-1]), (memory_report.LOG_LINES, f"entry {memory_report.LOG_LINES + 19}"))
 
+    def test_books_are_streamed_over_http_1(self):
+        # HTTP/2 in libsoup 3.6.5 pulls the whole book into memory, see playback.py
+        clean = {key: value for key, value in os.environ.items() if key != "SOUP_FORCE_HTTP1"}
+        code = "import os, abs_kids_player.playback; print(os.environ['SOUP_FORCE_HTTP1'])"
+        done = subprocess.run([sys.executable, "-c", code], env=clean, capture_output=True, text=True,
+                              cwd=Path(__file__).resolve().parent.parent)
+        self.assertEqual(done.stdout.strip(), "1", done.stderr)
+
     def test_only_a_change_is_news(self):
         log = memory_report.MemoryLog()
         log.note("Buch A")

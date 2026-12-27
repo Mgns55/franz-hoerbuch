@@ -73,7 +73,7 @@ Wer einen Knopf sehr lange gedrückt hält, erlebt Franz übrigens von einer gan
 3. Installieren und neu starten:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.8.2/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.8.3/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
@@ -192,6 +192,7 @@ Die Web-App hat absichtlich kein Passwort und gehört nur ins eigene Heimnetz. W
 <details>
 <summary><b>Was bisher dazukam</b></summary>
 
+- **0.8.3**: Arbeitsspeicher: Beim ersten Abspielen über https lud eine Systembibliothek das ganze Buch in den Speicher. Behoben.
 - **0.8.2**: Speicher-Protokoll unter *System*: zeigt, welches Programm und welches Buch wie viel Arbeitsspeicher belegt.
 - **0.8.1**: Schnellere Updates: Die Paketprüfung entfällt, wenn alles installiert ist, und das offene Hörbuch macht vorher den Speicher frei.
 - **0.8.0**: Neue Startseite der Web-App: zuletzt gehörte Bücher mit Cover, Restzeit im Kapitel, eine Karte für Nacht-Timer, Ausgabe und Kind, Status in einer Zeile.
@@ -257,7 +258,7 @@ The interface is German by default. Switch to English in the web app under *Opti
 Install on Raspberry Pi OS Lite (user `chapter`, hostname `franz`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.8.2/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.8.3/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 

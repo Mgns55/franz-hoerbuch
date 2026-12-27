@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import math
 import threading
 import time
@@ -8,6 +9,11 @@ from typing import Any
 from .api import AudiobookshelfClient, AudiobookshelfError
 from .bluetooth_audio import preferred_bluetooth_alsa_device
 from .models import PlaybackSession
+
+# Streaming over HTTP/2 (any https server behind a usual proxy) goes wrong in libsoup up to 3.6.5,
+# the one of Debian 13: it does not wait for the player but takes the whole rest of the book into
+# memory at once, 300 to 500 MB for a long one. Over HTTP/1.1 it takes only what is being played.
+os.environ.setdefault("SOUP_FORCE_HTTP1", "1")
 
 
 PROGRESS_SYNC_SECONDS = 15
