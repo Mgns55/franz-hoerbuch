@@ -3,10 +3,14 @@ import os
 import tempfile
 import threading
 import time
+import queue
+import sys
+import types
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from abs_kids_player import appliance_io
 from abs_kids_player import player_control
 from abs_kids_player.appliance_io import LongHoldTimer
 from abs_kids_player.playback import GStreamerPlayback
@@ -134,6 +138,19 @@ class CommandFileTest(unittest.TestCase):
 
 
 class LongHoldTest(unittest.TestCase):
+    def test_volume_knob_surprises_after_three_seconds_and_menu_knob_after_five(self):
+        gpio = types.ModuleType("gpiozero")
+        gpio.Button = lambda *_args, **kwargs: types.SimpleNamespace(**kwargs)
+        with patch.dict(sys.modules, {"gpiozero": gpio}), patch.object(appliance_io, "QuadratureInput"):
+            events = queue.SimpleQueue()
+            volume = appliance_io.VolumeRotaryInput(events, on_long_hold=lambda: None)
+            menu = appliance_io.NavigationRotaryInput(events, on_long_hold=lambda: None)
+        self.assertEqual((volume.long_hold.seconds, menu.long_hold.seconds), (3.0, 5.0))
+        self.assertEqual(volume.button.hold_time, 10)          # the address still comes after ten
+        volume.long_hold.fire()
+        volume.on_released()
+        self.assertTrue(events.empty())                         # and letting go does not mute
+
     def test_fires_after_holding_and_not_after_a_short_press(self):
         fired, used = [], []
         timer = LongHoldTimer(lambda: fired.append(1), lambda: used.append(1), seconds=0.1)

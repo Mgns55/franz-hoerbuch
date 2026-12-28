@@ -960,7 +960,7 @@ class VolumeRotaryInput:
 
         self.events = events
         self.volume_hold_fired = False
-        self.long_hold = LongHoldTimer(on_long_hold, self.mark_hold_used)
+        self.long_hold = LongHoldTimer(on_long_hold, self.mark_hold_used, seconds=VOLUME_EGG_HOLD_SECONDS)
         self.encoder = QuadratureInput(
             volume.clk,
             volume.dt,
@@ -994,11 +994,12 @@ class VolumeRotaryInput:
         self.events.put(InputEvent("volume_click"))
 
 
-EASTER_EGG_HOLD_SECONDS = 5.0
+EASTER_EGG_HOLD_SECONDS = 5.0          # menu knob: its quick menu already opens after 3 seconds
+VOLUME_EGG_HOLD_SECONDS = 3.0
 
 
 class LongHoldTimer:
-    """Calls `on_fire` when a button stays pressed for 5 seconds (the easter eggs)."""
+    """Calls `on_fire` when a button stays pressed for some seconds (the easter eggs)."""
 
     def __init__(self, on_fire, on_used=None, seconds: float = EASTER_EGG_HOLD_SECONDS) -> None:
         self.on_fire = on_fire

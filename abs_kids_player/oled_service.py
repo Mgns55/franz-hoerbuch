@@ -1865,7 +1865,7 @@ def run_oled_service(
                     menu_changed = True
                     announcer.request("Enough for today. We go on tomorrow.", volume_percent=max(software_volume, 20))
 
-                # Easter eggs: hold a knob for 5 seconds.
+                # Easter eggs: a knob was held.
                 while True:
                     try:
                         egg = easter_egg_events.get_nowait()

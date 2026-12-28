@@ -1,7 +1,7 @@
-"""Easter eggs: hold a knob for 5 seconds and Franz plays a sound.
+"""Easter eggs: hold a knob and Franz plays a sound.
 
-  Menu knob    -> "Was ist denn hier los?"
-  Volume knob  -> a perfect fart
+  Menu knob, 5 seconds    -> "Was ist denn hier los?"
+  Volume knob, 3 seconds  -> a perfect fart
 
 The sound files are not part of the repository. The player downloads them once from
 the addresses below (as soon as it is online) and keeps them in its cache folder.
