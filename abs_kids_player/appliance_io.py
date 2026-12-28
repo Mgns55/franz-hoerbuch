@@ -134,9 +134,8 @@ class Sh1122Display:
     peak_grey = 15                # the brightest of the 16 greys that is used at this brightness
 
     def set_brightness(self, percent: int) -> None:
-        """The contrast command (0x81) reached the panel, but its owner saw no difference on a 2.08"
-        module. The greys do work, so the picture itself is drawn darker; the contrast stays as
-        delivered, or a module that does obey would be dimmed twice."""
+        """The picture itself is drawn darker. The contrast stays as delivered, or the panel would
+        be dimmed twice."""
         self.peak_grey = peak_grey_for(percent)
         self._last_frame = None                      # the same picture has to be drawn once more
 
@@ -181,7 +180,9 @@ class Sh1122Display:
         packed = pack_sh1122(self.image)
         if packed == getattr(self, "_last_packed", None):
             return
-        self.command([0x00, 0x10, 0xB0])
+        # 0xB0 (row address) takes a second byte. Without it the panel swallows whatever command comes
+        # next as that byte: "display off" and the contrast never arrived.
+        self.command([0x00, 0x10, 0xB0, 0x00])
         self.data(packed)
         self._last_packed = packed
 
@@ -717,6 +718,8 @@ class Sh1122Display:
 
     def set_power(self, on: bool) -> None:
         """Off: the panel is dark and draws next to nothing; it keeps its settings."""
+        if not on:
+            self.clear()                 # dark in any case, and nothing old flashes up when it wakes
         self.command([0xAF if on else 0xAE])
 
     def close(self) -> None:

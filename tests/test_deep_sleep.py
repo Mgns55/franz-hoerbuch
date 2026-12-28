@@ -46,6 +46,7 @@ class DeepSleepTest(unittest.TestCase):
             sent = []
             display = kind.__new__(kind)
             display.command = sent.append
+            display.clear = lambda: None
             display.set_power(False)
             display.set_power(True)
             self.assertEqual(sent, [[0xAE], [0xAF]])

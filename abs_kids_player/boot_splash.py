@@ -157,7 +157,7 @@ class BootSplashDisplay:
                     self.data(bytes(params))
             self.data(packed)
             return
-        self.command([0x00, 0x10, 0xB0])
+        self.command([0x00, 0x10, 0xB0, 0x00])      # row address and its value
         self.data(packed)
 
     def release_gpio(self) -> None:
