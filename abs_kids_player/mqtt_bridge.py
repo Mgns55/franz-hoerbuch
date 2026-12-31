@@ -6,7 +6,9 @@ from Home Assistant go into the same command queue the setup page uses.
 
 Entities (all grouped under one device "Chapter Player <hostname>"):
   sensors        Status, Titel, Autor, Kapitel, Fortschritt, Akku, Profil, Hörzeit heute
-  binary sensor  Lädt, Hörzeit erreicht
+  binary sensor  Lädt, Hörzeit erreicht, Problem
+  diagnosis      Temperatur, Arbeitsspeicher, Speicherkarte, WLAN-Signal, Letzter Start,
+                 Offline-Bücher, Offline-Speicher, Bücher, Hörzeit 7 Tage (once a minute)
   number         Lautstärke (settable)
   buttons        Abspielen, Pause, 15 Minuten mehr
   select         Profil (only when profiles are configured)
@@ -26,6 +28,7 @@ from typing import Any
 
 from . import __version__, i18n
 from .config import AppConfig, load_config
+from .device_report import DeviceReport
 from .listening_log import today_seconds
 from .player_control import WebPlayerStatus, load_web_player_status, queue_web_player_command
 
@@ -34,6 +37,7 @@ STATUS_INTERVAL_SECONDS = 2.0
 FULL_REPUBLISH_SECONDS = 300.0
 CONFIG_CHECK_SECONDS = 30.0
 STALE_STATUS_SECONDS = 120.0
+DEVICE_SECONDS = 60.0
 
 
 def device_id() -> str:
@@ -51,6 +55,9 @@ NAMES = {
         "listened_today": "Hörzeit heute", "profile": "Profil", "volume": "Lautstärke", "play": "Abspielen",
         "pause": "Pause", "battery": "Akku", "charging": "Lädt", "output": "Ausgabe",
         "profile_select": "Profil wählen", "speaker": "Lautsprecher", "headphones": "Kopfhörer",
+        "temperature": "Temperatur", "memory": "Arbeitsspeicher", "card": "Speicherkarte", "wifi": "WLAN-Signal",
+        "last_boot": "Letzter Start", "offline_books": "Offline-Bücher", "offline_gb": "Offline-Speicher",
+        "library_books": "Bücher", "listened_week": "Hörzeit 7 Tage", "problem": "Problem",
     },
     "en": {
         "state": "Status", "title": "Title", "author": "Author", "chapter": "Chapter", "progress": "Progress",
@@ -58,6 +65,9 @@ NAMES = {
         "listened_today": "Listened today", "profile": "Profile", "volume": "Volume", "play": "Play",
         "pause": "Pause", "battery": "Battery", "charging": "Charging", "output": "Output",
         "profile_select": "Choose profile", "speaker": "Speaker", "headphones": "Headphones",
+        "temperature": "Temperature", "memory": "Memory", "card": "SD card", "wifi": "Wi-Fi signal",
+        "last_boot": "Last start", "offline_books": "Offline books", "offline_gb": "Offline storage",
+        "library_books": "Books", "listened_week": "Listened in 7 days", "problem": "Problem",
     },
 }
 HEADPHONE_WORDS = {NAMES[language]["headphones"].casefold() for language in NAMES} | {"headphones"}
@@ -167,6 +177,28 @@ def discovery_messages(status: WebPlayerStatus) -> list[tuple[str, dict[str, Any
              "command_topic": f"{base}/command", "payload_press": "more_time", "icon": "mdi:timer-plus-outline"},
         ),
     ]
+    def diagnosis(key: str, **extra: Any) -> tuple[str, dict[str, Any]]:
+        return sensor(key, name(key), state_topic=f"{base}/device", entity_category="diagnostic", **extra)
+
+    messages += [
+        diagnosis("temperature", unit_of_measurement="°C", device_class="temperature", state_class="measurement"),
+        diagnosis("memory", unit_of_measurement="%", state_class="measurement", icon="mdi:memory"),
+        diagnosis("card", unit_of_measurement="%", state_class="measurement", icon="mdi:micro-sd"),
+        diagnosis("wifi", unit_of_measurement="dBm", device_class="signal_strength", state_class="measurement"),
+        diagnosis("last_boot", device_class="timestamp"),
+        diagnosis("offline_books", state_class="measurement", icon="mdi:book-arrow-down"),
+        diagnosis("offline_gb", unit_of_measurement="GB", state_class="measurement", icon="mdi:download-circle"),
+        diagnosis("library_books", state_class="measurement", icon="mdi:bookshelf"),
+        diagnosis("listened_week", unit_of_measurement="min", icon="mdi:calendar-week"),
+        (
+            f"{DISCOVERY_PREFIX}/binary_sensor/{node}/problem/config",
+            {**common, "name": name("problem"), "unique_id": f"{node}_problem",
+             "state_topic": f"{base}/device", "value_template": "{{ value_json.problem }}",
+             "json_attributes_topic": f"{base}/device",
+             "json_attributes_template": "{{ {'text': value_json.problem_text} | tojson }}",
+             "device_class": "problem", "entity_category": "diagnostic"},
+        ),
+    ]
     if status.battery_percent >= 0:
         messages.append(sensor("battery", name("battery"), unit_of_measurement="%", device_class="battery",
                                state_class="measurement"))
@@ -244,6 +276,9 @@ def run_bridge() -> None:
     last_payload: dict | None = None
     last_discovery_key: tuple = ()
     last_full_publish = 0.0
+    report = DeviceReport()
+    last_device: dict | None = None
+    last_device_check = last_device_publish = -1e9
     while True:
         now = time.monotonic()
         if now - last_config_check >= CONFIG_CHECK_SECONDS:
@@ -303,6 +338,17 @@ def run_bridge() -> None:
                 client.publish(f"{base_topic()}/state", json.dumps(payload, ensure_ascii=False), retain=True)
                 last_payload = payload
                 last_full_publish = now
+            if now - last_device_check >= DEVICE_SECONDS:
+                last_device_check = now
+                try:
+                    device = report.payload(config, status.profile)
+                except Exception as error:      # a missing value must never stop the player's own messages
+                    print(f"MQTT: device values could not be read: {error}")
+                    device = None
+                if device and (device != last_device or now - last_device_publish >= FULL_REPUBLISH_SECONDS):
+                    client.publish(f"{base_topic()}/device", json.dumps(device, ensure_ascii=False), retain=True)
+                    last_device = device
+                    last_device_publish = now
         time.sleep(STATUS_INTERVAL_SECONDS)
 
 

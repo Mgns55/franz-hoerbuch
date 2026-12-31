@@ -73,7 +73,7 @@ Wer einen Knopf sehr lange gedrückt hält, erlebt Franz übrigens von einer gan
 3. Installieren und neu starten:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.9.3/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.9.4/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
@@ -171,7 +171,7 @@ Findet Franz den Server nicht: Beide müssen im selben Netz sein, Music Assistan
 
 <img src="docs/assets/franz/thinking.png" alt="Franz denkt nach" width="110" align="right">
 
-Unter *Verbindung → Smart Home* trägst du deinen MQTT-Broker ein. Franz erscheint dann von selbst in Home Assistant, mit Status, Titel, Autor, Kapitel, Fortschritt, Akku, Hörzeit heute, Lautstärke, Abspielen/Pause, Ausgabe und Profilwahl. Die Namen folgen der eingestellten Sprache, die Entitäts-IDs bleiben immer gleich.
+Unter *Verbindung → Smart Home* trägst du deinen MQTT-Broker ein. Franz erscheint dann von selbst in Home Assistant, mit Status, Titel, Autor, Kapitel, Fortschritt, Akku, Hörzeit heute, Lautstärke, Abspielen/Pause, Ausgabe und Profilwahl. Dazu kommen Diagnosewerte des Geräts: Temperatur, Arbeitsspeicher, SD-Karte, WLAN-Signal, letzter Start, Offline-Bücher, Bibliothek, Hörzeit der letzten 7 Tage und Probleme. Die Namen folgen der eingestellten Sprache, die Entitäts-IDs bleiben immer gleich.
 
 ## Wenn etwas nicht klappt
 
@@ -192,6 +192,7 @@ Die Web-App hat absichtlich kein Passwort und gehört nur ins eigene Heimnetz. W
 <details>
 <summary><b>Was bisher dazukam</b></summary>
 
+- **0.9.4**: Home Assistant sieht jetzt auch, wie es dem Gerät geht: Temperatur, Arbeitsspeicher, SD-Karte, WLAN-Signal, letzter Start, Offline-Bücher, Größe der Bibliothek, Hörzeit der letzten 7 Tage und Probleme.
 - **0.9.3**: Die Überraschung am Lautstärke-Knopf kommt schon nach 3 statt 5 Sekunden.
 - **0.9.2**: Das 2,08-Zoll-Display geht im Tiefschlaf und beim Ausschalten wirklich aus.
 - **0.9.1**: Nach einem Update erscheinen neue Sensoren in Home Assistant sofort, ohne Neustart.
@@ -263,7 +264,7 @@ The interface is German by default. Switch to English in the web app under *Opti
 Install on Raspberry Pi OS Lite (user `chapter`, hostname `franz`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.9.3/scripts/install-raspberry-pi.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mgns55/franz-hoerbuch/v0.9.4/scripts/install-raspberry-pi.sh | bash
 sudo reboot
 ```
 
